@@ -197,7 +197,8 @@ public sealed class SystemMonitor(ILogger<SystemMonitor> log) : BackgroundServic
             Vendor: "apple", Source: "ioreg", Integrated: true);
     }
 
-    // CPU temperature: Windows from LibreHardwareMonitor's web server (port 8085), when it is running; Linux from hwmon.
+    // CPU temperature: Windows from LibreHardwareMonitor's web server (port 8085), when it is running; Linux from hwmon;
+    // Apple Silicon from its die sensors (MacTemps).
     // The same LibreHardwareMonitor answer carries the GPU sensors too (hot spot, board power, fan, clocks).
     private async Task CpuTempLoop(CancellationToken ct)
     {

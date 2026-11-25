@@ -56,9 +56,10 @@ public static partial class UnixSystem
         return "CPU";
     }
 
-    /// <summary>CPU package temperature in °C from Linux hwmon (k10temp, zenpower, coretemp…); null on macOS.</summary>
+    /// <summary>CPU temperature in °C: Linux hwmon (k10temp, zenpower, coretemp…), Apple Silicon die sensors; else null.</summary>
     public static double? CpuTemp()
     {
+        if (OperatingSystem.IsMacOS()) return MacTemps.Cpu();
         if (!OperatingSystem.IsLinux() || !Directory.Exists("/sys/class/hwmon")) return null;
         string[] preferred = ["k10temp", "zenpower", "coretemp", "cpu_thermal", "soc_thermal", "acpitz"];
         var sensors = Directory.GetDirectories("/sys/class/hwmon")

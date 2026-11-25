@@ -126,6 +126,12 @@ export function h(tag, cls, ...kids) {
 }
 
 export const pad = (n) => String(n).padStart(2, '0');
+// The computer's OS, for hints that differ by platform (LibreHardwareMonitor is a Windows tool).
+let agentOs = null;
+export function tempHint() {
+  if (agentOs === null) { agentOs = ''; api('/info').then((i) => { agentOs = i?.os || ''; }).catch(() => { agentOs = null; }); }
+  return agentOs === 'windows' ? 'needs LibreHardwareMonitor' : 'No sensor data';
+}
 // Clock times follow display.hour12: false ("14:05", default), true ("2:05 PM") or "auto" (follow the phone). Pass hours 0-23.
 export function hour12() {
   const pref = cfg.display?.hour12;
@@ -293,7 +299,7 @@ export const METRICS = {
   hotspot: { label: 'HOT SPOT', name: 'GPU hot spot', color: '#ef4444', unit: '°C', max: () => 110, hot: [90, 100], val: (s) => gpuOf(s)?.hotSpot,
     sub: (s) => {
       const g = gpuOf(s);
-      if (g?.hotSpot == null) return 'needs LibreHardwareMonitor';
+      if (g?.hotSpot == null) return tempHint();
       return [g.temp != null ? `Edge ${Math.round(g.temp)}°` : null, g.memTemp != null ? `Memory ${Math.round(g.memTemp)}°` : null].filter(Boolean).join(' · ');
     } },
   gpupower: { label: 'GPU POWER', name: 'GPU power', color: '#facc15', unit: (s) => (gpuOf(s)?.power != null ? 'W' : '%'),
@@ -308,7 +314,7 @@ export const METRICS = {
   gpuclock: { label: 'GPU CLOCK', name: 'GPU clock', color: '#a78bfa', unit: 'MHz', max: () => Math.max(1000, ...hist.gpuclock) * 1.1, val: (s) => gpuOf(s)?.clock,
     sub: (s) => { const g = gpuOf(s); return g?.memClock != null ? `Memory ${Math.round(g.memClock)} MHz` : g?.clock == null ? 'No clock data' : ''; } },
   cputemp: { label: 'CPU TEMP', name: 'CPU temperature', color: '#fb7185', unit: '°C', max: () => 100, hot: [75, 85], val: (s) => s.pc?.cpuTemp,
-    sub: (s) => (s.pc?.cpuTemp == null ? 'needs LibreHardwareMonitor' : shortCpu(s.pc?.cpuName)) },
+    sub: (s) => (s.pc?.cpuTemp == null ? tempHint() : shortCpu(s.pc?.cpuName)) },
 };
 
 export function metricText(m, s) {
