@@ -23,7 +23,7 @@ test('clock: fixed-offset zone file and date stamp', () => {
   assert.equal(utcStamp(new Date(Date.UTC(2026, 10, 25, 21, 5, 9))), '2026-11-25 21:05:09');
   // without a host zone file, the current offset is used
   const fallback = zoneFile(new Date(), path.join(os.tmpdir(), 'no-such-zone-file'));
-  assert.equal(fallback.readInt32BE(44), -new Date().getTimezoneOffset() * 60);
+  assert.equal(fallback.readInt32BE(44), -new Date().getTimezoneOffset() * 60 || 0); // || 0: UTC gives -0
 });
 
 test('adb lookup: override first, then DeskThing\'s copy', () => {
