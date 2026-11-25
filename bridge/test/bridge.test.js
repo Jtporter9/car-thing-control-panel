@@ -69,6 +69,19 @@ test('serves the panel with the shim injected before the modules', async () => {
   assert.match(r.headers['content-type'], /text\/html/);
 });
 
+test('Car Thing mode is on by default and can be turned off', async () => {
+  assert.match((await get(port, '/')).body, /shim\.js" data-lite="1" data-hud="0"/);
+  assert.equal(JSON.parse((await get(port, '/bridge/config.json')).body).lite, true);
+  const full = createBridge({ agentUrl: `http://127.0.0.1:${agentPort}`, lite: false, hud: true });
+  const p = await listen(full.server);
+  try {
+    assert.match((await get(p, '/')).body, /shim\.js" data-lite="0" data-hud="1"/);
+    const c = JSON.parse((await get(p, '/bridge/config.json')).body);
+    assert.equal(c.lite, false);
+    assert.equal(c.hud, true);
+  } finally { await close(full.server); }
+});
+
 test('serves panel files with JS MIME type', async () => {
   const r = await get(port, '/main.js');
   assert.equal(r.status, 200);

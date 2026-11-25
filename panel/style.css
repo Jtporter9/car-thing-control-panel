@@ -1107,3 +1107,17 @@ body.waking::after { opacity: 0; pointer-events: auto; transition: opacity .2s e
   .ct-legend { grid-template-columns: 1fr; gap: 2px; }
   .w-claudetokens .w-sub { display: none; }
 }
+
+/* ---------------------------------------------------------------- Car Thing mode (html.lite, set by the bridge's shim)
+   The Car Thing's Mali-G31 GPU and 512 MB: no blur, no shadows, no endless animations (each one repaints every
+   frame), no transitions. Status colours stay; only the motion and glow go. */
+html.lite *, html.lite *::before, html.lite *::after {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+  animation: none !important;
+  transition: none !important;
+}
+html.lite #pager.fade { filter: none; }
+html.lite #pager { scroll-behavior: auto; }

@@ -149,6 +149,17 @@ http.createServer((req, res) => {
     uptimeSec: 3 * 86400 + 4 * 3600 + 27 * 60, bootAt: Date.now() - 275000e3, processes: 612, threads: 3410,
     loadAvg: [3.12, 2.87, 2.4], swapUsedGb: 1.2, swapTotalGb: 4, swapLabel: 'Swap', addresses: ['192.168.1.42', '100.101.12.7'], updatedAt: Date.now(),
   });
+  if (p === '/api/proxy') {
+    // like the agent's feed proxy: only these public HTTPS hosts
+    let target;
+    try { target = new URL(u.searchParams.get('url') || ''); } catch { return json(res, { error: 'bad url' }, 400); }
+    const allowed = ['api.open-meteo.com', 'air-quality-api.open-meteo.com', 'hacker-news.firebaseio.com', 'api.frankfurter.dev', 'api.coingecko.com'];
+    if (target.protocol !== 'https:' || !allowed.includes(target.hostname)) return json(res, { error: 'host not allowed' }, 403);
+    fetch(target, { signal: AbortSignal.timeout(8000) })
+      .then(async (r) => { res.writeHead(r.status, { 'Content-Type': r.headers.get('content-type') || 'application/json' }); res.end(Buffer.from(await r.arrayBuffer())); })
+      .catch(() => json(res, { error: 'unreachable' }, 502));
+    return;
+  }
   if (p === '/api/art') { res.writeHead(404); return res.end(); }
   json(res, {});
 }).on('error', (e) => {

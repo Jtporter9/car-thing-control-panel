@@ -15,6 +15,38 @@
   'use strict';
   if (window.carThing) return;
 
+  // ------------------------------------------------------------------ Car Thing mode and readout (before the panel loads)
+  // The bridge sets data-lite / data-hud on this script tag; ?lite=0|1 and ?hud=0|1 in the page URL override them.
+  const tag = document.currentScript;
+  const params = new URLSearchParams(location.search);
+  const flag = (name) => (params.has(name) ? params.get(name) !== '0' : tag?.dataset[name] === '1');
+  const lite = flag('lite');
+  if (lite) document.documentElement.classList.add('lite');
+  if (flag('hud')) window.addEventListener('DOMContentLoaded', startHud);
+
+  /** Frame rate, JavaScript memory, elements on the page and the longest stall, in a corner. */
+  function startHud() {
+    const el = document.createElement('div');
+    el.id = 'ctHud';
+    el.style.cssText = 'position:fixed;right:4px;top:4px;z-index:100000;pointer-events:none;font:11px/1.35 ui-monospace,monospace;'
+      + 'color:#9ef59e;background:rgba(0,0,0,.72);padding:3px 6px;border-radius:6px;white-space:pre';
+    document.body.appendChild(el);
+    let frames = 0, worst = 0, last = performance.now(), windowStart = last;
+    const frame = (t) => {
+      frames++;
+      worst = Math.max(worst, t - last);
+      last = t;
+      if (t - windowStart >= 1000) {
+        const mem = performance.memory ? (performance.memory.usedJSHeapSize / 1048576).toFixed(1) + ' MB' : 'n/a';
+        el.textContent = `${Math.round((frames * 1000) / (t - windowStart))} fps  worst ${Math.round(worst)} ms\n`
+          + `heap ${mem}  nodes ${document.getElementsByTagName('*').length}\n${lite ? 'Car Thing mode' : 'full effects'}`;
+        frames = 0; worst = 0; windowStart = t;
+      }
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  }
+
   const API = '/agent/api';
   const HEADERS = { 'X-ThingPanel-Panel': '1' };
   let settings = { knob: 'volume', macros: [], holdMs: 600, selectTimeoutMs: 10000 };

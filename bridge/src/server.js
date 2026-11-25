@@ -27,7 +27,6 @@ const MIME = {
   '.ico': 'image/x-icon', '.woff': 'font/woff', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.txt': 'text/plain; charset=utf-8',
 };
 
-const SHIM_TAG = '<script src="/bridge/shim.js"></script>';
 
 /**
  * @param {object} o
@@ -37,6 +36,8 @@ const SHIM_TAG = '<script src="/bridge/shim.js"></script>';
  * @param {string[]} [o.allow]   client allow-list; default loopback + the Car Thing USB network
  * @param {string} [o.panelDir]
  * @param {object} [o.input]     knob / button settings handed to the shim
+ * @param {boolean} [o.lite]     Car Thing mode: no visual effects, slower ticks (default on)
+ * @param {boolean} [o.hud]      show a frame-rate / memory readout on the panel
  * @param {(msg: string) => void} [o.log]
  */
 export function createBridge(o = {}) {
@@ -58,6 +59,12 @@ export function createBridge(o = {}) {
     ...(o.input || {}),
   };
 
+  const lite = o.lite !== false;
+  const hud = o.hud === true;
+  // a classic script in <head>: it runs before the panel's modules, so window.Android and the Car Thing mode class
+  // exist when main.js looks
+  const shimTag = `<script src="/bridge/shim.js" data-lite="${lite ? 1 : 0}" data-hud="${hud ? 1 : 0}"></script>`;
+
   const server = http.createServer((req, res) => {
     const ip = normalizeIp(req.socket.remoteAddress);
     if (!allowed(ip)) { log(`refused ${ip} ${req.method} ${req.url}`); return send(res, 403, 'forbidden'); }
@@ -76,7 +83,7 @@ export function createBridge(o = {}) {
     if (p.startsWith('/agent/')) return proxy(req, res, url);
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'method not allowed');
 
-    if (p === '/bridge/config.json') return json(res, 200, { version: VERSION, input });
+    if (p === '/bridge/config.json') return json(res, 200, { version: VERSION, input, lite, hud });
     if (p === '/bridge/health') return health(res);
     if (p === '/bridge/shim.js') return file(res, path.join(PUBLIC_DIR, 'shim.js'), req.method);
     if (p === '/test' || p === '/test/') return file(res, path.join(PUBLIC_DIR, 'test.html'), req.method);
@@ -136,15 +143,14 @@ export function createBridge(o = {}) {
   function index(res, method) {
     fs.readFile(path.join(panelDir, 'index.html'), 'utf8', (err, html) => {
       if (err) return send(res, 500, 'panel/index.html missing');
-      // a classic script in <head> runs before the panel's modules, so window.Android exists when main.js looks
-      const body = html.includes(SHIM_TAG) ? html : html.replace(/<head>/i, `<head>\n${SHIM_TAG}`);
+      const body = html.includes('/bridge/shim.js') ? html : html.replace(/<head>/i, `<head>\n${shimTag}`);
       res.writeHead(200, { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-store', 'Content-Length': Buffer.byteLength(body) });
       res.end(method === 'HEAD' ? undefined : body);
     });
   }
 
   server.on('close', () => agent.close());
-  return { server, agent, input };
+  return { server, agent, input, lite, hud };
 }
 
 function safeJoin(root, urlPath) {

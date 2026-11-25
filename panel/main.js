@@ -23,6 +23,11 @@ export const API = '/agent/api';
 // which the proxy refuses. See MainActivity.fromPanel.
 export const PANEL_HEADERS = { 'X-ThingPanel-Panel': '1' };
 export const LOCALE = 'en-GB';
+/**
+ * Car Thing mode (the bridge turns it on; ?lite=0 turns it off): no visual effects (style.css › html.lite), clocks and
+ * timers tick once a second, only the page on screen gets live updates, and web data goes through the agent.
+ */
+export const LITE = document.documentElement.classList.contains('lite');
 export const COLS = 12;
 export const ROWS = 6;
 export const $ = (id) => document.getElementById(id);
@@ -81,6 +86,9 @@ export const pushHist = (k, v) => { const a = hist[k]; a.push(v ?? 0); if (a.len
 // ---------------------------------------------------------------- helpers
 /** fetch() to the panel's local/USB feed proxy when the phone cannot reach an allowed public HTTPS feed directly. */
 export async function safeFetch(url, opts = {}) {
+  // On the Car Thing the web is only reachable through the computer: go straight to the agent's feed proxy
+  if (LITE && typeof url === 'string' && url.startsWith('https://'))
+    return fetch(`${API}/proxy?url=${encodeURIComponent(url)}`, { ...opts, headers: { ...(opts.headers || {}), ...PANEL_HEADERS } });
   try {
     return await fetch(url, opts);
   } catch (e) {
@@ -901,6 +909,8 @@ export function buildLayout() {
 }
 
 export function activeSet() { return new Set([curPage - 1, curPage, curPage + 1]); }
+/** The pages that get live updates: the neighbours too (they show during a swipe), or only the one on screen on the Car Thing. */
+const liveSet = () => (LITE ? new Set([curPage]) : activeSet());
 
 /** Widgets per page: Settings › Display › Widgets per page (default 3, at most 4), for the Car Thing's 512 MB. */
 export const maxWidgets = () => Math.max(1, Math.min(4, Math.round(Number(cfg.display?.maxWidgets) || 3)));
@@ -942,7 +952,7 @@ export function runUpdate(m, kind) {
 
 /** Delivers fresh data to the widgets on the visible pages; the others catch up when they come into view. */
 export function emit(kind) {
-  const act = activeSet();
+  const act = liveSet();
   for (const m of mounted) {
     if (!m.def.needs.includes(kind)) continue;
     // alarms (timer, pomodoro) must go off on whatever page is showing, so those widgets get every tick
@@ -951,7 +961,7 @@ export function emit(kind) {
 }
 
 export function setActive(all = false) {
-  const act = activeSet();
+  const act = liveSet();
   for (const m of mounted) {
     if ((m.dirty || all) && act.has(m.pi)) {
       m.dirty = false;
@@ -1648,7 +1658,7 @@ applyDisplay();
 tick();
 loadWeather();
 setInterval(loadWeather, 15 * 60_000);
-setInterval(() => { if (!nightOn) emit('fast'); }, 250);
+setInterval(() => { if (!nightOn) emit('fast'); }, LITE ? 1000 : 250);
 setInterval(() => { if (online && anyNeeds('quotas')) loadQuotas(); }, 30_000);
 setInterval(() => { if (online && anyNeeds('calendar')) loadCalendar(); }, 120_000);
 setInterval(() => { if (online && anyNeeds('work') && !streaming()) loadWork(); }, 3000);

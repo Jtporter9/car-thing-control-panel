@@ -53,7 +53,9 @@
   </div>
 </div>
 
-<div class="status">mode: <b id="mode">idle</b> · last: <b id="last">—</b></div>
+<div class="status">mode: <b id="mode">idle</b> · last: <b id="last">—</b>
+  · <label><input type="checkbox" id="optLite" checked> Car Thing mode</label>
+  · <label><input type="checkbox" id="optHud"> readout</label></div>
 <p class="help">
   Keyboard: <kbd>↑</kbd>/<kbd>↓</kbd> or <kbd>[</kbd>/<kbd>]</kbd> turn the knob · <kbd>Enter</kbd> press ·
   <kbd>Esc</kbd> back (hold = home) · <kbd>1</kbd>–<kbd>4</kbd> macros · <kbd>m</kbd> next page.
@@ -99,6 +101,18 @@
     else if (k === 'ArrowLeft' || k === 'ArrowRight') { e.preventDefault(); frame.contentWindow?.onAndroidKey?.(k === 'ArrowRight' ? 'next' : 'prev'); }
   });
   document.addEventListener('keyup', (e) => { if (e.key === 'Escape' && escAt) { back(Date.now() - escAt >= 600); escAt = 0; } });
+
+  // reload the panel with ?lite= / ?hud= to compare Car Thing mode with full effects
+  const reloadPanel = () => {
+    const q = new URLSearchParams({ lite: document.getElementById('optLite').checked ? '1' : '0', hud: document.getElementById('optHud').checked ? '1' : '0' });
+    frame.src = '/?' + q;
+  };
+  fetch('/bridge/config.json').then((r) => r.json()).then((c) => {
+    document.getElementById('optLite').checked = c.lite !== false;
+    document.getElementById('optHud').checked = !!c.hud;
+  }).catch(() => {});
+  document.getElementById('optLite').addEventListener('change', reloadPanel);
+  document.getElementById('optHud').addEventListener('change', reloadPanel);
 
   setInterval(() => { const m = ct()?.mode; if (m) document.getElementById('mode').textContent = m; }, 150);
 </script>
