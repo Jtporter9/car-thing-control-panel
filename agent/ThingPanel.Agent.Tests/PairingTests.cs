@@ -65,7 +65,7 @@ public sealed class PairingTests
         var uri = new Uri(link);
         Assert.Equal("https", uri.Scheme);
         Assert.Equal("jtporter9.github.io", uri.Host);
-        Assert.Equal("/thingpanel/pair/", uri.AbsolutePath);
+        Assert.Equal("/car-thing-control-panel/pair/", uri.AbsolutePath);
         Assert.Equal("", uri.Query); // nothing a web server would receive
         Assert.Equal("#v=1&pc=Desk%20PC%20%26%20co&fp=ab12&port=8766&h=192.168.1.10,100.64.0.7&c=CODE_x-1", uri.Fragment);
     }
