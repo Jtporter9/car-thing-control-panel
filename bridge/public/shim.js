@@ -15,11 +15,37 @@
   'use strict';
   if (window.carThing) return;
 
+  // ------------------------------------------------------------------ older browsers (the Car Thing runs Chromium 69)
+  // The panel's own syntax is compiled down when it is packaged; these are the few newer built-ins it calls.
+  if (typeof globalThis === 'undefined') window.globalThis = window;
+  if (!Object.fromEntries) Object.fromEntries = (it) => { const o = {}; for (const [k, v] of it) o[k] = v; return o; };
+  for (const proto of [Element.prototype, Document.prototype, DocumentFragment.prototype]) {
+    if (!proto.replaceChildren) {
+      Object.defineProperty(proto, 'replaceChildren', { configurable: true, writable: true, value(...nodes) {
+        while (this.lastChild) this.removeChild(this.lastChild);
+        this.append(...nodes);
+      } });
+    }
+  }
+  // Its Chromium is also built without Intl, so dates and numbers ignore their formatting options ("Thu Jan 01 2015"
+  // for a weekday). This covers what the panel asks for, in the panel's British English style.
+  if (typeof Intl === 'undefined') installLocaleFallback();
+  // Container queries and flex gaps (Chromium 105 and 84): the DeskThing package's panel is lowered to CSS variables and
+  // markers for them (deskthing/legacy.mjs), which this fills in from measured sizes.
+  if (!(window.CSS && CSS.supports && CSS.supports('container-type', 'size'))) {
+    window.addEventListener('DOMContentLoaded', installLayoutFallback);
+  }
+  if (!Array.prototype.at) {
+    Object.defineProperty(Array.prototype, 'at', { configurable: true, writable: true, value(i) {
+      i = Math.trunc(i) || 0; if (i < 0) i += this.length; return i < 0 || i >= this.length ? undefined : this[i];
+    } });
+  }
+
   // ------------------------------------------------------------------ Car Thing mode and readout (before the panel loads)
   // The bridge sets data-lite / data-hud on this script tag; ?lite=0|1 and ?hud=0|1 in the page URL override them.
   const tag = document.currentScript;
   const params = new URLSearchParams(location.search);
-  const flag = (name) => (params.has(name) ? params.get(name) !== '0' : tag?.dataset[name] === '1');
+  const flag = (name) => (params.has(name) ? params.get(name) !== '0' : !!tag && tag.dataset[name] === '1');
   const lite = flag('lite');
   if (lite) document.documentElement.classList.add('lite');
   if (flag('hud')) window.addEventListener('DOMContentLoaded', startHud);
@@ -145,7 +171,7 @@
   }
 
   const pager = () => document.getElementById('pager');
-  const pageCount = () => pager()?.querySelectorAll(':scope > section.page').length || 0;
+  const pageCount = () => { const p = pager(); return p ? p.querySelectorAll(':scope > section.page').length : 0; };
   const pageIndex = () => { const p = pager(); return p ? Math.round(p.scrollLeft / Math.max(1, window.innerWidth)) : 0; };
   function currentPage() {
     // an open layer (overview, process sheet, approval prompt) takes the knob before the page under it
@@ -153,7 +179,8 @@
       const el = document.getElementById(id);
       if (el && !el.hidden) return el;
     }
-    return pager()?.querySelectorAll(':scope > section.page')[pageIndex()] || document.body;
+    const p = pager();
+    return (p && p.querySelectorAll(':scope > section.page')[pageIndex()]) || document.body;
   }
 
   const visible = (el) => {
@@ -174,11 +201,11 @@
   }
 
   function setFocus(el) {
-    focusEl?.classList.remove('ct-focus', 'ct-adjust');
+    if (focusEl) focusEl.classList.remove('ct-focus', 'ct-adjust');
     focusEl = el;
     if (el) {
       el.classList.add(mode === 'adjust' ? 'ct-adjust' : 'ct-focus');
-      el.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+      if (el.scrollIntoView) el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
   }
 
@@ -264,14 +291,14 @@
 
   let shortcutsCache = null;
   async function macroId(n) {
-    if (settings.macros?.[n - 1]) return settings.macros[n - 1];
+    if (settings.macros && settings.macros[n - 1]) return settings.macros[n - 1];
     if (!shortcutsCache) {
       try {
         const r = await fetch(API + '/config', { headers: HEADERS, cache: 'no-store' });
         const c = await r.json();
-        shortcutsCache = (c.shortcuts || c.config?.shortcuts || []).map((s) => s.id).filter(Boolean);
+        shortcutsCache = (c.shortcuts || (c.config && c.config.shortcuts) || []).map((s) => s.id).filter(Boolean);
       } catch (_) { return null; }
-      setTimeout(() => { shortcutsCache = null; }, 60_000);
+      setTimeout(() => { shortcutsCache = null; }, 60000);
     }
     return shortcutsCache[n - 1] || null;
   }
@@ -379,5 +406,186 @@
     document.addEventListener('visibilitychange', () => { if (!document.hidden) grab(); });
     setInterval(grab, 2000);
     grab();
+  }
+
+  /** toLocaleDateString / toLocaleString / toLocaleTimeString and Number#toLocaleString for a browser without Intl. */
+  function installLocaleFallback() {
+    const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    const two = (n) => (n < 10 ? '0' : '') + n;
+    const name = (list, i, style) => (style === 'long' ? list[i] : style === 'narrow' ? list[i][0] : list[i].slice(0, 3));
+    function datePart(d, o) {
+      const out = [];
+      if (o.weekday) out.push(name(DAYS, d.getDay(), o.weekday));
+      const numericMonth = o.month === 'numeric' || o.month === '2-digit';
+      if (numericMonth) {
+        const dm = [o.day ? (o.day === '2-digit' ? two(d.getDate()) : d.getDate()) : null, o.month === '2-digit' ? two(d.getMonth() + 1) : d.getMonth() + 1, o.year ? d.getFullYear() : null];
+        out.push(dm.filter((x) => x != null).join('/'));
+      } else {
+        if (o.day) out.push(o.day === '2-digit' ? two(d.getDate()) : String(d.getDate()));
+        if (o.month) out.push(name(MONTHS, d.getMonth(), o.month));
+        if (o.year) out.push(o.year === '2-digit' ? two(d.getFullYear() % 100) : String(d.getFullYear()));
+      }
+      return out.join(' ');
+    }
+    function timePart(d, o) {
+      const h12 = o.hour12 === true || o.hourCycle === 'h12';
+      const H = d.getHours();
+      let s = h12 ? String(H % 12 || 12) : o.hour === 'numeric' && !o.minute ? String(H) : two(H);
+      if (o.minute) s += ':' + two(d.getMinutes());
+      if (o.second) s += ':' + two(d.getSeconds());
+      return h12 ? s + (H < 12 ? ' am' : ' pm') : s;
+    }
+    const hasDate = (o) => o.weekday || o.day || o.month || o.year;
+    const hasTime = (o) => o.hour || o.minute || o.second;
+    function format(d, o, dflt) {
+      if (isNaN(d)) return 'Invalid Date';
+      o = o || {};
+      if (!hasDate(o) && !hasTime(o)) o = Object.assign({}, dflt, o);
+      const parts = [];
+      if (hasDate(o)) parts.push(datePart(d, o));
+      if (hasTime(o)) parts.push(timePart(d, o));
+      return parts.join(', ');
+    }
+    const DATE = { day: '2-digit', month: '2-digit', year: 'numeric' };
+    const TIME = { hour: '2-digit', minute: '2-digit', second: '2-digit' };
+    const def = (proto, key, fn) => Object.defineProperty(proto, key, { configurable: true, writable: true, value: fn });
+    def(Date.prototype, 'toLocaleDateString', function (_l, o) { return format(this, o, DATE); });
+    def(Date.prototype, 'toLocaleTimeString', function (_l, o) { return format(this, o, TIME); });
+    def(Date.prototype, 'toLocaleString', function (_l, o) { return format(this, o, Object.assign({}, DATE, TIME)); });
+    def(Number.prototype, 'toLocaleString', function (_l, o) {
+      o = o || {};
+      const max = o.maximumFractionDigits != null ? o.maximumFractionDigits : Math.max(3, o.minimumFractionDigits || 0);
+      const min = o.minimumFractionDigits || 0;
+      let [int, frac = ''] = Math.abs(this).toFixed(max).split('.');
+      frac = frac.replace(/0+$/, '');
+      while (frac.length < min) frac += '0';
+      int = int.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+      return (this < 0 ? '-' : '') + int + (frac ? '.' + frac : '');
+    });
+  }
+
+  /**
+   * Sets --cqw/--cqh/--cqmin/--cqmax for each container's children, marks each container with the @container
+   * conditions it meets (data-cq), and spaces the children of flex boxes that have a gap. All of it goes into one
+   * style sheet placed first, so the panel's own rules still win where they set the same margins.
+   */
+  function installLayoutFallback() {
+    const sheet = document.createElement('style');
+    sheet.id = 'tpLayoutFallback';
+    document.head.insertBefore(sheet, document.head.firstChild);
+    let containerSel = '', gapSel = '', conds = [], fns = [], read = false, next = 0, queued = false;
+    const observed = new WeakSet();
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(schedule) : null;
+
+    function readSheets() {
+      const c = [], g = [];
+      const visit = (rules) => {
+        for (const r of rules) {
+          if (r.cssRules && !r.selectorText) { visit(r.cssRules); continue; }
+          if (!r.style || !r.selectorText) continue;
+          if (r.style.getPropertyValue('--tp-container')) c.push(r.selectorText);
+          if (r.style.getPropertyValue('--tp-gap')) g.push(r.selectorText);
+        }
+      };
+      for (const s of document.styleSheets) { try { visit(s.cssRules); } catch (_) { /* not readable */ } }
+      containerSel = c.join(',');
+      gapSel = g.join(',');
+      conds = getComputedStyle(document.documentElement).getPropertyValue('--tp-cq').replace(/["']/g, '').trim()
+        .split(/\s+/).filter(Boolean).map((t) => {
+          const [id, expr] = t.split(':');
+          const tests = expr.split('&').map((x) => /^([wh])(<=|>=)([\d.]+)$/.exec(x)).filter(Boolean)
+            .map((m) => ({ axis: m[1], max: m[2] === '<=', v: +m[3] }));
+          return { id, tests };
+        });
+      // "min(12cqh,30cqw)", "clamp(84px,78cqh,142px)", "min(@tf=.6*100cqh,30cqw)" (that term times var(--tf, .6))
+      fns = getComputedStyle(document.documentElement).getPropertyValue('--tp-fn').replace(/["']/g, '').trim()
+        .split(/\s+/).filter(Boolean).map((t) => {
+          const m = /^(min|max|clamp)\((.*)\)$/.exec(t);
+          if (!m) return null;
+          const args = m[2].split(',').map((a) => /^(?:@([\w-]+)=([-\d.]*)\*)?(-?[\d.]+)(cqw|cqh|cqmin|cqmax|px|vw|vh)$/.exec(a));
+          return args.every(Boolean) ? { op: m[1], args: args.map((a) => ({ name: a[1], dflt: parseFloat(a[2]), n: +a[3], unit: a[4] })) } : null;
+        });
+      read = containerSel !== '' || gapSel !== '';
+    }
+
+    /** --tpfN values for a box of w × h (content px), with `cs` for the variables some terms multiply by. */
+    function fnVars(w, h, cs) {
+      const per = { cqw: w / 100, cqh: h / 100, cqmin: Math.min(w, h) / 100, cqmax: Math.max(w, h) / 100, px: 1, vw: innerWidth / 100, vh: innerHeight / 100 };
+      let out = '';
+      fns.forEach((f, i) => {
+        if (!f) return;
+        const v = f.args.map((a) => {
+          let x = a.n * per[a.unit];
+          if (a.name) { const k = parseFloat(cs.getPropertyValue('--' + a.name)); x *= isNaN(k) ? (isNaN(a.dflt) ? 1 : a.dflt) : k; }
+          return x;
+        });
+        const r = f.op === 'min' ? Math.min(...v) : f.op === 'max' ? Math.max(...v) : Math.max(v[0], Math.min(v[1], v[2]));
+        out += `;--tpf${i}:${px(r)}`;
+      });
+      return out;
+    }
+
+    const idOf = (el) => {
+      let id = el.getAttribute('data-tpid');
+      if (!id) { id = String(++next); el.setAttribute('data-tpid', id); }
+      return id;
+    };
+    const px = (v) => Math.round(v * 1000) / 1000 + 'px';
+
+    function update() {
+      queued = false;
+      if (!read) readSheets();
+      if (!read) return;
+      const rules = fns.length ? [`:root{${fnVars(innerWidth, innerHeight, getComputedStyle(document.documentElement)).slice(1)}}`] : [];
+      if (containerSel) {
+        for (const el of document.querySelectorAll(containerSel)) {
+          if (ro && !observed.has(el)) { observed.add(el); ro.observe(el); }
+          const cs = getComputedStyle(el);
+          const inline = cs.getPropertyValue('--tp-container').trim() === 'inline-size';
+          const w = Math.max(0, el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight));
+          const h = Math.max(0, el.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom));
+          const met = conds.filter((c) => c.tests.every((t) => {
+            if (t.axis === 'h' && inline) return false; // an inline-size container answers width queries only
+            const v = t.axis === 'w' ? w : h;
+            return t.max ? v <= t.v : v >= t.v;
+          })).map((c) => c.id).join(' ');
+          if (el.getAttribute('data-cq') !== met) el.setAttribute('data-cq', met);
+          // an inline-size container answers width units only; heights still come from the viewport
+          const hh = inline ? innerHeight : h;
+          const vars = (inline ? `--cqw:${px(w / 100)}` : `--cqw:${px(w / 100)};--cqh:${px(h / 100)};--cqmin:${px(Math.min(w, h) / 100)};--cqmax:${px(Math.max(w, h) / 100)}`) + fnVars(w, hh, cs);
+          rules.push(`[data-tpid="${idOf(el)}"]>*{${vars}}`);
+        }
+      }
+      if (gapSel) {
+        for (const el of document.querySelectorAll(gapSel)) {
+          const cs = getComputedStyle(el);
+          if (!/flex/.test(cs.display)) continue; // grid gaps work in Chromium 69
+          const cg = parseFloat(cs.columnGap) || 0, rg = parseFloat(cs.rowGap) || 0;
+          if (!cg && !rg) continue;
+          const sel = `[data-tpid="${idOf(el)}"]>`;
+          const dir = cs.flexDirection;
+          if (cs.flexWrap !== 'nowrap') rules.push(`${sel}*{margin-right:${px(cg)};margin-bottom:${px(rg)}}`);
+          else if (dir.indexOf('row') === 0) rules.push(`${sel}*+*{margin-${dir === 'row' ? 'left' : 'right'}:${px(cg)}}`);
+          else rules.push(`${sel}*+*{margin-${dir === 'column' ? 'top' : 'bottom'}:${px(rg)}}`);
+        }
+      }
+      const text = rules.join('\n');
+      if (sheet.textContent !== text) sheet.textContent = text;
+    }
+
+    function schedule() {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(update);
+    }
+
+    // new elements (a page mounted, a widget redrawn); text-only changes (the clock) are ignored
+    new MutationObserver((list) => {
+      for (const m of list) for (const n of m.addedNodes) if (n.nodeType === 1) { schedule(); return; }
+    }).observe(document.body, { childList: true, subtree: true });
+    window.addEventListener('resize', schedule);
+    window.addEventListener('load', () => { read = false; schedule(); });
+    schedule();
   }
 })();

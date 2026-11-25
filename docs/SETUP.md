@@ -20,7 +20,8 @@ Download it from https://deskthing.app (Mac Apple Silicon or Intel, Windows, Lin
 
 In DeskThing: **Client Connections › Add Device › Flash** and follow the steps. It asks you to hold buttons **1 and 4** while plugging in the cable, which puts the Car Thing in USB burn mode.
 
-- Windows needs a USB driver for flashing (WinUSB); DeskThing's flasher walks you through it.
+- Windows needs a USB driver for flashing (WinUSB); DeskThing's flasher walks you through it. On a Mac the driver step doesn't apply: use Force Completion.
+- Mac with Apple Silicon: the flasher needs Apple Silicon Homebrew's libusb (`/opt/homebrew/bin/brew install libusb`). Without it, Start Flash does nothing and the log stops at "Initializing flash process...".
 - Flashing replaces the Car Thing's software. Back it up first if you might want to go back (superbird-tool can make a full dump).
 
 After the flash, the Car Thing shows DeskThing and the desktop app lists it under **Clients**.
@@ -60,12 +61,16 @@ Download `thingpanel-v<version>.zip` from the same release (or build it: `node d
 
 On the Car Thing, open **ThingPanel** from DeskThing's app list. It shows "Connecting to your computer…" and then the panel.
 
+DeskThing's mini player ("Loading Song Name") covers the bottom of the screen by default. Turn it off in the Car Thing's DeskThing settings (Mini Player: hidden) so the panel gets the whole screen.
+
 ## How it works
 
 - The app's computer side starts the bridge on `127.0.0.1:8770` and keeps a USB port forward (`adb reverse tcp:8770 tcp:8770`) to every connected Car Thing, using DeskThing's own copy of adb.
 - The Car Thing side is one page that opens `http://localhost:8770/`, which is the panel.
 - The panel takes keyboard focus, so the knob and buttons go to ThingPanel rather than DeskThing's own button mapping.
 - Car Thing mode is on (no blur, shadows or animations; web data through the agent).
+- The Car Thing has no clock of its own (it boots in 2015), so the app sets its time and time zone from the computer over USB when it connects and every 10 minutes.
+- The Car Thing's browser is Chromium 69 (2018), built without `Intl`. The package carries a copy of the panel lowered for it (`deskthing/legacy.mjs`: esbuild for the JavaScript; container units, container queries and `min()`/`clamp()` turned into CSS variables), and the bridge's shim fills those in from measured sizes, turns flex gaps into margins, and formats dates without `Intl`.
 
 ## Settings
 
@@ -79,6 +84,8 @@ The app reads environment variables when DeskThing starts it (same as the bridge
 | Panel shows offline | Is the agent running? http://127.0.0.1:8765 should load. |
 | Buttons do DeskThing things instead of ThingPanel things | Tap the panel once to give it focus, then tell us: the automatic focus may not work on the device. |
 | "Port 8770 is taken" in the log | The standalone bridge is running too. Stop it; DeskThing runs it now. |
+| The Car Thing drops off USB a few seconds after connecting | Don't run `adb reverse --list` against it: that crashes its adb and takes the USB connection down. Replug it. |
+| Not listed in `adb devices` although it's plugged in | Restart adb: `/Applications/DeskThing.app/Contents/Resources/mac/adb kill-server`, then Refresh in DeskThing. |
 
 ## Without DeskThing
 

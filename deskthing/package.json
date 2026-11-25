@@ -1,0 +1,13 @@
+{
+  "name": "thingpanel-deskthing",
+  "private": true,
+  "type": "module",
+  "description": "Builds the ThingPanel DeskThing app; esbuild lowers the panel for the Car Thing's Chromium 69.",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "package": "node package.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.0"
+  }
+}

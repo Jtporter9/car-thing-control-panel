@@ -66,6 +66,7 @@
 (function () {
   try {
     if (/[?&]preview(?:[=&]|$)/.test(location.search)) return;
+    if (window.carThing) return; // on a Car Thing the bridge's shim fills in what an older browser lacks
     if (window.CSS && typeof CSS.supports === 'function' && CSS.supports('font-size', '1cqw')) return;
     try { if (sessionStorage.getItem('pb-wv-dismissed') === '1') return; } catch (_) {}
     var el = document.getElementById('webviewWarn'), btn = document.getElementById('webviewWarnClose');

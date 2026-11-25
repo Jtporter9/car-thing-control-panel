@@ -7,19 +7,22 @@
 //   server/index.mjs         run by DeskThing on the computer: starts the bridge, keeps the USB forward
 //   server/adb.mjs
 //   server/bridge/...        the bridge (package.json, src/, public/)
-//   server/panel/...         the panel itself, served by the bridge
+//   server/panel/...         the panel itself, served by the bridge, lowered for the Car Thing's Chromium 69
+//                            (legacy.mjs; needs esbuild: npm ci in deskthing/)
 //
-// No dependencies: a small zip writer (deflate via zlib) is below.
+// A small zip writer (deflate via zlib) is below; esbuild is the one build-time dependency.
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
+import os from 'node:os';
+import { buildLegacyPanel } from './legacy.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
 
-/** [zip path, file on disk] for everything that goes in the package. */
-export function packageFiles() {
+/** [zip path, file on disk] for everything that goes in the package; `panelDir` is the (lowered) panel. */
+export function packageFiles(panelDir = path.join(ROOT, 'panel')) {
   const files = [];
   const add = (zipPath, disk) => files.push([zipPath.split(path.sep).join('/'), disk]);
   const addDir = (zipDir, diskDir, skip = () => false) => {
@@ -38,7 +41,7 @@ export function packageFiles() {
   add('server/bridge/package.json', path.join(ROOT, 'bridge', 'package.json'));
   addDir('server/bridge/src', path.join(ROOT, 'bridge', 'src'));
   addDir('server/bridge/public', path.join(ROOT, 'bridge', 'public'));
-  addDir('server/panel', path.join(ROOT, 'panel'), (name) => name.startsWith('.'));
+  addDir('server/panel', panelDir, (name) => name.startsWith('.'));
   add('LICENSE', path.join(ROOT, 'LICENSE'));
   return files;
 }
@@ -111,17 +114,21 @@ export function zip(entries, when = new Date()) {
   return Buffer.concat([...parts, centralBuf, end]);
 }
 
-export function build(outDir = path.join(ROOT, 'dist')) {
+export async function build(outDir = path.join(ROOT, 'dist')) {
   const manifest = JSON.parse(fs.readFileSync(path.join(HERE, 'manifest.json'), 'utf8'));
-  const entries = packageFiles().map(([name, disk]) => [name, fs.readFileSync(disk)]);
-  fs.mkdirSync(outDir, { recursive: true });
-  const out = path.join(outDir, `${manifest.id}-v${manifest.version}.zip`);
-  fs.writeFileSync(out, zip(entries));
-  return { out, count: entries.length };
+  const panel = fs.mkdtempSync(path.join(os.tmpdir(), 'thingpanel-panel-'));
+  try {
+    await buildLegacyPanel(path.join(ROOT, 'panel'), panel);
+    const entries = packageFiles(panel).map(([name, disk]) => [name, fs.readFileSync(disk)]);
+    fs.mkdirSync(outDir, { recursive: true });
+    const out = path.join(outDir, `${manifest.id}-v${manifest.version}.zip`);
+    fs.writeFileSync(out, zip(entries));
+    return { out, count: entries.length };
+  } finally { fs.rmSync(panel, { recursive: true, force: true }); }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const { out, count } = build();
+  const { out, count } = await build();
   console.log(`Built ${path.relative(process.cwd(), out)} (${count} files)`);
   console.log('Install it in DeskThing: Downloads › Add App › Upload Local File.');
 }

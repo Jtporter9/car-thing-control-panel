@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { parseDevices, hasReverse, adbCandidates } from '../server/adb.mjs';
+import { parseDevices, adbCandidates, fixedZone, zoneFile, utcStamp } from '../server/adb.mjs';
 import { packageFiles, zip, build } from '../package.mjs';
 
 test('adb device list: only online devices', () => {
@@ -13,9 +13,17 @@ test('adb device list: only online devices', () => {
   assert.deepEqual(parseDevices('List of devices attached\r\n\r\n'), []);
 });
 
-test('adb reverse list: finds the forward', () => {
-  assert.ok(hasReverse('host-19 tcp:8891 tcp:8891\nhost-19 tcp:8770 tcp:8770\n', 8770));
-  assert.ok(!hasReverse('host-19 tcp:8891 tcp:8891\n', 8770));
+test('clock: fixed-offset zone file and date stamp', () => {
+  const z = fixedZone(-7 * 3600);
+  assert.equal(z.subarray(0, 4).toString('latin1'), 'TZif');
+  assert.equal(z.readUInt32BE(36), 1); // one local time type
+  assert.equal(z.readInt32BE(44), -7 * 3600); // its UTC offset
+  assert.equal(z.subarray(50).toString('latin1'), '-07\0');
+  assert.equal(fixedZone(5.5 * 3600).subarray(50).toString('latin1'), '+0530\0');
+  assert.equal(utcStamp(new Date(Date.UTC(2026, 10, 25, 21, 5, 9))), '2026-11-25 21:05:09');
+  // without a host zone file, the current offset is used
+  const fallback = zoneFile(new Date(), path.join(os.tmpdir(), 'no-such-zone-file'));
+  assert.equal(fallback.readInt32BE(44), -new Date().getTimezoneOffset() * 60);
 });
 
 test('adb lookup: override first, then DeskThing\'s copy', () => {
@@ -44,10 +52,10 @@ test('zip round-trips', () => {
   assert.equal(files['dir/b.json'].toString(), '{"x":1}');
 });
 
-test('the package has what DeskThing needs', () => {
+test('the package has what DeskThing needs', async () => {
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'tp-dt-'));
   try {
-    const { out: file } = build(out);
+    const { out: file } = await build(out);
     const files = unzip(fs.readFileSync(file));
     const manifest = JSON.parse(files['manifest.json']);
     assert.equal(manifest.id, 'thingpanel');
@@ -59,5 +67,11 @@ test('the package has what DeskThing needs', () => {
     // the bridge's ESM files need its package.json ("type": "module") next to them
     assert.equal(JSON.parse(files['server/bridge/package.json']).type, 'module');
     assert.equal(Object.keys(files).length, packageFiles().length);
+    // the panel is the copy lowered for Chromium 69: no optional chaining, container units turned into variables
+    assert.ok(!/\?\.[a-zA-Z(\[]/.test(files['server/panel/main.js'].toString()));
+    const css = files['server/panel/style.css'].toString();
+    assert.ok(css.includes('--tp-fn:') && css.includes('var(--cqh)') && !css.includes('@container'));
+    const rules = css.replace(/--tp-fn:"[^"]*"/, ''); // the shim's list of functions names units on purpose
+    assert.ok(!/\d(cqh|cqw|cqmin)\b/.test(rules));
   } finally { fs.rmSync(out, { recursive: true, force: true }); }
 });
