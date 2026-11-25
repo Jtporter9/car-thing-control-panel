@@ -79,7 +79,7 @@ public sealed class ClaudeUsageTests : IDisposable
     public void WindowsModelsProjectsAndDays()
     {
         File.WriteAllLines(File1, [
-            Line("a", "claude-opus-5-5", Now.AddMinutes(-30), input: 1_000_000, output: 0, session: "s1"),
+            Line("a", "claude-opus-5-5", Now.AddMinutes(-5), input: 1_000_000, output: 0, session: "s1"),
             Line("b", "claude-sonnet-5-5", Now.AddHours(-3), input: 1_000_000, output: 0, cwd: "/Users/me/repos/other", session: "s2"),
             Line("c", "claude-opus-5-5", Now.AddDays(-3), input: 1_000_000, output: 0),
             Line("d", "claude-opus-5-5", Now.AddDays(-20), input: 1_000_000, output: 0),
