@@ -369,4 +369,15 @@
 
   // a touch ends knob selection
   window.addEventListener('pointerdown', (e) => { if (e.isTrusted && mode !== 'idle') leave(); }, true);
+
+  // Inside DeskThing the panel is a frame in DeskThing's own page. Key presses and the knob go to whichever frame has
+  // focus, and DeskThing's page would map them to its own actions, so the panel takes focus and takes it back.
+  if (window.top !== window) {
+    const grab = () => { try { if (!document.hasFocus()) window.focus(); } catch (_) {} };
+    window.addEventListener('load', grab);
+    window.addEventListener('blur', () => setTimeout(grab, 50));
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) grab(); });
+    setInterval(grab, 2000);
+    grab();
+  }
 })();

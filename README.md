@@ -10,12 +10,14 @@ A desk control panel that runs on a Spotify Car Thing, driven by its knob and ph
 | `agent/ThingPanel.Agent/` | The .NET 10 desktop agent. Feeds the panel live data and runs actions. Settings UI at http://127.0.0.1:8765. |
 | `agent/ThingPanel.Agent.Tests/` | xUnit tests for the agent. |
 | `bridge/` | Node host bridge: serves `panel/`, proxies `/agent/*` to the agent, maps the knob and buttons. See [bridge/README.md](bridge/README.md). |
+| `deskthing/` | The DeskThing app: runs the bridge on the computer and forwards it to the Car Thing over USB. `node deskthing/package.mjs` builds the zip. |
+| `docs/SETUP.md` | **Start here:** flashing the Car Thing and installing everything. |
 | `docs/PLAN.md` | Design, hardware notes and next steps. |
 
 ## How it fits together
 
 ```
-Car Thing (Chromium kiosk) ──USB/Wi-Fi──▶ Node bridge (PC or Mac) ──http (same computer) or pinned TLS + token──▶ ThingPanel agent
+Car Thing (DeskThing) ──USB (adb reverse :8770)──▶ ThingPanel DeskThing app = Node bridge (PC or Mac) ──http──▶ ThingPanel agent :8765
 ```
 
 The panel calls `/agent/*` with the `X-ThingPanel-Panel` header. The bridge forwards those calls to the agent and gives the panel a stand-in for the `window.Android` API it expects (haptics, brightness, battery, keys).

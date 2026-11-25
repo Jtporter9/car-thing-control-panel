@@ -4,7 +4,7 @@ Goal: run the ThingPanel control panel on a Spotify Car Thing, driven by its kno
 
 ## Approach
 
-The panel (`panel/`) runs in a Chromium kiosk on the Car Thing (Debian 13 kiosk image). A small Node bridge on the host serves the panel and forwards its `/agent/*` calls to the ThingPanel agent.
+The Car Thing runs DeskThing's firmware and connects to the computer over USB (adb). ThingPanel is a DeskThing app: its computer side runs the Node bridge and forwards port 8770 over USB; its device side opens the panel from the bridge. (The Debian kiosk image was dropped: it needs a Raspberry Pi as USB host, and macOS has no driver for its USB networking.)
 
 - Node for the bridge, because it has to run on both the PC and the Mac.
 - Knob and buttons come first.
@@ -48,6 +48,8 @@ Proposed mapping:
 - [x] Build the Node bridge (`bridge/`): serve `panel/`, proxy `/agent/*`, relay the live stream, stub `window.Android`.
 - [x] Build the input shim plus a desktop test page that fakes the knob and keys at 800×480 (`/test`).
 - [ ] Run the bridge against the real agent.
-- [ ] Flash the kiosk; check whether Chromium sees the knob as horizontal scroll or as key presses.
+- [x] DeskThing app (`deskthing/`): bridge + adb reverse + redirect page; tested against a DeskThing stand-in.
+- [ ] Flash with DeskThing, install the app, check focus/knob on the device with `THINGPANEL_HUD=1`.
+- [ ] Ready-to-run agent downloads (CI release) so the Mac and PC don't need the .NET SDK.
 - [ ] Optional: on-device evdev daemon so the four macro buttons work globally.
 - [ ] Strip agent features the Car Thing doesn't need (Android APK links, QR phone pairing, adb reverse) once the bridge works.

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ThingPanel</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: #e8e8ea; font: 18px/1.4 system-ui, sans-serif; }
+  body { display: grid; place-items: center; text-align: center; padding: 24px; box-sizing: border-box; }
+  h1 { font-size: 26px; font-weight: 600; margin: 0 0 10px; }
+  p { margin: 6px 0; color: #9aa0aa; }
+  b { color: #e8e8ea; font-weight: 600; }
+</style>
+</head>
+<body>
+<div>
+  <h1>ThingPanel</h1>
+  <p id="msg">Connecting to your computer…</p>
+  <p id="hint" hidden>Is the <b>ThingPanel</b> app running in DeskThing on the computer this Car Thing is plugged into?</p>
+</div>
+<script>
+  // DeskThing shows this page from its own server (port 8891). The panel itself comes from the ThingPanel bridge,
+  // which the app's server part starts on the computer and makes reachable over USB (adb reverse, port 8770).
+  // Once the bridge answers, this frame turns into the panel.
+  (function () {
+    var port = 8770;
+    var target = 'http://' + (location.hostname || 'localhost') + ':' + port + '/';
+    var tries = 0;
+    function attempt() {
+      tries++;
+      // no-cors: any answer at all (even an error page) means the bridge is there
+      fetch(target + 'bridge/health', { mode: 'no-cors', cache: 'no-store' })
+        .then(function () { location.replace(target); })
+        .catch(function () {
+          if (tries === 4) document.getElementById('hint').hidden = false;
+          document.getElementById('msg').textContent = 'Waiting for the computer… (' + tries + ')';
+          setTimeout(attempt, Math.min(5000, 800 + tries * 400));
+        });
+    }
+    attempt();
+  })();
+</script>
+</body>
+</html>
