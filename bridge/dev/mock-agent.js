@@ -151,4 +151,7 @@ http.createServer((req, res) => {
   });
   if (p === '/api/art') { res.writeHead(404); return res.end(); }
   json(res, {});
+}).on('error', (e) => {
+  if (e.code === 'EADDRINUSE') { console.error(`Port ${port} is in use: the mock agent is probably already running. Open http://127.0.0.1:${port}/ or stop the other one.`); process.exit(1); }
+  throw e;
 }).listen(port, '127.0.0.1', () => console.log(`mock agent on http://127.0.0.1:${port}`));
