@@ -22,16 +22,26 @@ The panel calls `/agent/*` with the `X-ThingPanel-Panel` header. The bridge forw
 
 ## Pages
 
-The default layout (edit it in the agent settings at http://127.0.0.1:8765):
+Every widget is available; you choose which go on which page in the agent's settings (http://127.0.0.1:8765 › Pages). The editor previews the Car Thing's 800×480 screen.
+
+- **Widgets per page:** 3 by default, up to 4 (Settings › Display › Widgets per page). The editor won't add past the limit, and the agent won't save a page over it.
+- **Pages:** as many as you like. The panel only builds the page on screen and its two neighbours, so more pages don't cost memory.
+
+Default lineup (all from templates, each 3 widgets or fewer):
 
 | Page | Shows |
 | --- | --- |
-| Home | Clock, weather, now playing, CPU/GPU/RAM/network |
-| Claude | Claude Code spend and tokens (today, 5 h, 7 and 30 days), burn rate, your plan's 5-hour and weekly limits, the last 14 days, models, token mix |
+| Home | Clock with weather and status, now playing |
+| Claude now | Claude Code spend and tokens today, burn rate, 5-hour and weekly limits |
+| Claude history | Last 14 days, spend by model, token mix |
 | Claude Code | Live sessions, projects this week, today's token mix |
-| System | CPU, GPU, RAM, network, CPU and GPU temperature, ping, VRAM, with charts |
-| Machine | Host, OS, CPU, GPU, uptime, boot time, load, swap, processes, disks, IP; memory and disk bars; top apps |
-| Shortcuts, Music, Processes | as before |
+| CPU & GPU | CPU and GPU load, history chart |
+| Memory & network | RAM, network, network history |
+| Sensors | CPU and GPU temperature, ping |
+| Machine | Host, OS, CPU, GPU, uptime, load, swap, processes, disks, IP; memory and disks; top apps |
+| Shortcuts, Music | |
+
+More templates in the editor's "New page": GPU detail, Gauges, Status, Codex & apps, Planner, Daily, Ambient, Automation and others.
 
 Claude Code usage is read from this computer's own logs (`~/.claude/projects`), nothing leaves the machine. Cost is an estimate at API list prices: on a Pro or Max plan it shows how much you used, not what you pay. The limits come from the same endpoint as Claude Code's `/usage`.
 

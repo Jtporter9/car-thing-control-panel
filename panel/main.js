@@ -858,29 +858,40 @@ export function buildLayout() {
   mounted = [];
   closeSheet();
   pager.replaceChildren();
-  pages.forEach((p, pi) => {
+  // Every page gets its (empty) section; widgets are only built for the page on screen and its neighbours (see
+  // syncMounted), so the number of pages does not cost memory on the Car Thing.
+  pageMounts = pages.map((p, pi) => {
     const grid = h('div', 'grid');
     const pageAppearance = ThingPanelAppearance.resolve(cfg.display?.appearance, p.appearance);
     const pl = portrait ? portraitLayout(p.widgets) : null;
     if (pl) { grid.style.gridTemplateColumns = 'repeat(6, minmax(0, 1fr))'; grid.style.gridTemplateRows = `repeat(${pl.rows}, minmax(0, 1fr))`; }
-    for (const w of p.widgets) {
-      const def = W[w.type];
-      if (!def) continue;
-      const box = h('div', `w w-${w.type}${def.bare ? ' bare' : ' card'}`);
-      const appearance = ThingPanelAppearance.resolve(cfg.display?.appearance, p.appearance, w.appearance);
-      const at = pl?.pos.get(w) || w;
-      box.style.gridArea = `${at.y + 1} / ${at.x + 1} / span ${at.h} / span ${at.w}`;
-      grid.appendChild(box);
-      const ctx = { page: p, w, o: w.options || {}, box, appearance };
-      let inst;
-      try { inst = def.create(box, ctx) || {}; } catch (e) { box.replaceChildren(h('div', 'empty', `${w.type}: ${e.message}`)); inst = {}; }
-      ThingPanelAppearance.widget(box, appearance);
-      mounted.push({ pi, def: inst.needs ? { ...def, needs: inst.needs, always: inst.always ?? def.always } : def, inst, ctx, dirty: true });
-    }
     const sec = h('section', 'page', grid);
     ThingPanelAppearance.page(sec, grid, pageAppearance);
     sec.dataset.id = p.id;
     pager.appendChild(sec);
+    const widgets = p.widgets.slice(0, maxWidgets());
+    return {
+      grid,
+      on: false,
+      // alarms (timer, pomodoro) must keep running off screen, so their pages stay built
+      always: widgets.some((w) => W[w.type]?.always),
+      mount() {
+        for (const w of widgets) {
+          const def = W[w.type];
+          if (!def) continue;
+          const box = h('div', `w w-${w.type}${def.bare ? ' bare' : ' card'}`);
+          const appearance = ThingPanelAppearance.resolve(cfg.display?.appearance, p.appearance, w.appearance);
+          const at = pl?.pos.get(w) || w;
+          box.style.gridArea = `${at.y + 1} / ${at.x + 1} / span ${at.h} / span ${at.w}`;
+          grid.appendChild(box);
+          const ctx = { page: p, w, o: w.options || {}, box, appearance };
+          let inst;
+          try { inst = def.create(box, ctx) || {}; } catch (e) { box.replaceChildren(h('div', 'empty', `${w.type}: ${e.message}`)); inst = {}; }
+          ThingPanelAppearance.widget(box, appearance);
+          mounted.push({ pi, def: inst.needs ? { ...def, needs: inst.needs, always: inst.always ?? def.always } : def, inst, ctx, dirty: true });
+        }
+      },
+    };
   });
   buildDots();
   const idx = Math.max(0, pages.findIndex((p) => p.id === prevId));
@@ -890,6 +901,38 @@ export function buildLayout() {
 }
 
 export function activeSet() { return new Set([curPage - 1, curPage, curPage + 1]); }
+
+/** Widgets per page: Settings › Display › Widgets per page (default 3, at most 4), for the Car Thing's 512 MB. */
+export const maxWidgets = () => Math.max(1, Math.min(4, Math.round(Number(cfg.display?.maxWidgets) || 3)));
+
+let pageMounts = [];
+/**
+ * Builds the widgets of the page on screen and its two neighbours (so a swipe shows them at once) and tears down the
+ * rest. Returns the data kinds the newly built widgets need, so their data can be fetched straight away.
+ */
+export function syncMounted() {
+  const act = activeSet();
+  const fresh = new Set();
+  pageMounts.forEach((pm, pi) => {
+    const want = act.has(pi) || pm.always;
+    if (want && !pm.on) {
+      const before = mounted.length;
+      pm.mount();
+      pm.on = true;
+      for (const m of mounted.slice(before)) for (const k of m.def.needs) fresh.add(k);
+    } else if (!want && pm.on) {
+      for (const m of mounted) if (m.pi === pi) { try { m.inst.destroy?.(); } catch (_) {} }
+      mounted = mounted.filter((m) => m.pi !== pi);
+      pm.grid.replaceChildren();
+      pm.on = false;
+    }
+  });
+  if (fresh.has('quotas') && !D.quotas) loadQuotas();
+  if (fresh.has('calendar') && !D.calendar) loadCalendar();
+  if (fresh.has('work') && !D.work) loadWork();
+  if (fresh.has('procs')) loadProcs();
+  return fresh;
+}
 export const pageOf = (kind) => mounted.filter((m) => m.pi === curPage && m.def.needs.includes(kind)).length > 0;
 export const anyNeeds = (kind) => mounted.some((m) => m.def.needs.includes(kind));
 
@@ -1195,6 +1238,7 @@ export function onScroll() {
   curPage = p;
   updateDots();
   flashTitle();
+  syncMounted();
   setActive();
   if (sheet) closeSheet();
   if (pageOf('procs')) loadProcs();

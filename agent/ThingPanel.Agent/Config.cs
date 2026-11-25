@@ -101,6 +101,9 @@ public sealed class DisplayConfig
 {
     public AppearanceConfig? Appearance { get; set; }
     public bool ShowSeconds { get; set; } = true;
+    /// <summary>Most widgets a page may hold: 3 keeps the Car Thing (512 MB) smooth; never more than <see cref="HardMaxWidgets"/>.</summary>
+    public int MaxWidgets { get; set; } = 3;
+    public const int HardMaxWidgets = 4;
     /// <summary>false ("14:05", default), true ("2:05 PM") or "auto" (follow the phone).</summary>
     [JsonConverter(typeof(Hour12JsonConverter))]
     public string Hour12 { get; set; } = "false";
@@ -333,7 +336,7 @@ public sealed class Shortcut
 public sealed partial class ConfigStore(string path)
 {
     /// <summary>Pages a fresh install (or an empty page list) starts with.</summary>
-    public static readonly string[] DefaultPages = ["home", "ai", "work", "system", "procs", "deck"];
+    public static readonly string[] DefaultPages = ["home", "claude", "claudehistory", "system", "memnet", "machine", "deck"];
 
     private static readonly JsonSerializerOptions ReadOpts = new()
     {
@@ -401,6 +404,8 @@ public sealed partial class ConfigStore(string path)
             if (string.IsNullOrWhiteSpace(s.Cmd)) return $"Shortcut '{s.Label}' has no command";
         if (cfg.Weather.Lat is < -90 or > 90 || cfg.Weather.Lon is < -180 or > 180) return "Invalid weather location";
         if (!HhMm().IsMatch(cfg.Night.Start ?? "") || !HhMm().IsMatch(cfg.Night.End ?? "")) return "Night mode times must be in HH:MM format";
+        if (cfg.Pages.FirstOrDefault(pg => pg.Widgets is { } ws && ws.Count > cfg.Display.MaxWidgets) is { } crowded)
+            return $"The page '{crowded.Title}' has {crowded.Widgets!.Count} widgets; a page holds at most {cfg.Display.MaxWidgets} (Settings › Display › Widgets per page)";
 
         lock (_lock)
         {
@@ -436,6 +441,7 @@ public sealed partial class ConfigStore(string path)
         c.Display ??= new();
         c.Display.Appearance?.Normalize();
         c.Display.Hour12 = Hour12JsonConverter.Normalize(c.Display.Hour12);
+        c.Display.MaxWidgets = c.Display.MaxWidgets <= 0 ? 3 : Math.Clamp(c.Display.MaxWidgets, 1, DisplayConfig.HardMaxWidgets);
         c.Display.IdleReturnSec = Math.Clamp(c.Display.IdleReturnSec, 0, 3600);
         c.Display.IdleDimMin = Math.Clamp(c.Display.IdleDimMin, 0, 1440);
         c.Display.SwitchCountdownSec = Math.Clamp(c.Display.SwitchCountdownSec, 0, 30);

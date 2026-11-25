@@ -83,6 +83,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .pt-num { width: 20px; color: var(--muted); font-size: 12px; text-align: right; }
 .pt-ico { font-size: 16px; }
 .pt-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pt-n.over { color: #fff; background: #b45309; }
 .pt-n { font-size: 11px; color: var(--muted); background: var(--panel-2); border-radius: 6px; padding: 0 6px; }
 .canvas-wrap { display: flex; justify-content: center; }
 .stage-bar { display: flex; align-items: center; gap: 12px; margin: 0 0 8px; flex-wrap: wrap; }
@@ -90,10 +91,10 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .seg button { border: 0; background: var(--panel); padding: 6px 13px; cursor: pointer; font: inherit; font-size: 13px; color: var(--text); }
 .seg button.on { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
 #pageEditor.live .layout-hint { display: none; }
-.preview { position: relative; aspect-ratio: 780 / 360; overflow: hidden; border-radius: 10px; background: #000; }
-.preview iframe { position: absolute; left: 0; top: 0; width: 780px; height: 360px; border: 0; transform-origin: 0 0; }
+.preview { position: relative; aspect-ratio: 800 / 480; overflow: hidden; border-radius: 10px; background: #000; }
+.preview iframe { position: absolute; left: 0; top: 0; width: 800px; height: 480px; border: 0; transform-origin: 0 0; }
 .phone { width: 100%; max-width: 860px; padding: 14px 18px; border-radius: 28px; background: #06080b; border: 1px solid #22262e; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
-.canvas { position: relative; aspect-ratio: 752 / 333; display: grid; grid-template-columns: repeat(12, 1fr); grid-template-rows: repeat(6, 1fr); gap: 6px; touch-action: none; }
+.canvas { position: relative; aspect-ratio: 772 / 452; display: grid; grid-template-columns: repeat(12, 1fr); grid-template-rows: repeat(6, 1fr); gap: 6px; touch-action: none; }
 .canvas .cell { border-radius: 6px; background: rgba(255,255,255,.035); }
 .wb { position: relative; z-index: 1; border-radius: 10px; background: #1a2230; border: 1.5px solid #2c3647; color: #e8ecf1; cursor: grab; overflow: hidden; display: flex; container-type: size; }
 .wb:active { cursor: grabbing; }
@@ -467,6 +468,8 @@ dd { margin: 0; word-break: break-all; }
           <span class="hint">You design pages in landscape; in portrait the panel arranges the widgets by itself, top to bottom. Tablets use the same pages, just bigger.</span></div>
         <div class="field" style="max-width:420px"><label>Time format</label>
           <select data-bind="display.hour12" data-type="hour12"><option value="false">24-hour (14:05)</option><option value="true">12-hour (2:05 PM)</option><option value="auto">Follow the phone</option></select></div>
+        <div class="field" style="max-width:420px"><label>Widgets per page (1–4)</label><input type="number" min="1" max="4" data-bind="display.maxWidgets" data-type="int" onchange="renderPages()">
+          <span class="hint">The Car Thing has 512 MB of memory: 3 keeps it smooth. 4 is the most a page can hold.</span></div>
         <label class="check"><input type="checkbox" data-bind="display.showSeconds"> Show seconds on the clock</label>
         <label class="check"><input type="checkbox" data-bind="display.vibrate"> Vibrate when a session finishes or needs input</label>
         <label class="check"><input type="checkbox" data-bind="display.volumeKeys"> The phone's volume keys switch pages</label>
@@ -847,7 +850,7 @@ function renderPages() {
     const row = h('div', { class: 'ptab' + (i === selPage ? ' on' : '') + (p.enabled === false ? ' off' : ''), draggable: 'true', 'data-i': i,
       onclick: () => { selPage = i; selWidget = -1; renderPages(); } },
       h('span', { class: 'pt-num' }, String(i + 1)), h('span', { class: 'pt-ico' }, p.icon || '▫️'), h('span', { class: 'pt-name' }, p.title || '(untitled)'),
-      h('span', { class: 'pt-n' }, String((p.widgets || []).length)));
+      h('span', { class: 'pt-n' + ((p.widgets || []).length > maxPerPage() ? ' over' : '') }, `${(p.widgets || []).length}/${maxPerPage()}`));
     dragSort(row, cfg.pages, (from, to) => { selPage = to; renderPages(); changed(); });
     return row;
   }), h('button', { class: 'btn', style: { width: '100%', marginTop: '8px' }, onclick: () => openTemplates(null) }, '＋ New page'),
@@ -907,7 +910,7 @@ function renderPageEditor() {
     h('p', { class: 'hint layout-hint', style: { margin: '6px 0 14px' } }, 'Drag a widget to move it, drag its corner to resize. Widgets cannot overlap. Click one to edit its options.'),
     h('div', { class: 'ed-cols' },
       h('div', { class: 'card', id: 'inspector' }),
-      h('div', { class: 'card' }, h('div', { class: 'row', style: { justifyContent: 'space-between', marginBottom: '8px' } }, h('h3', { style: { margin: 0 } }, 'Add a widget'),
+      h('div', { class: 'card' }, h('div', { class: 'row', style: { justifyContent: 'space-between', marginBottom: '8px' } }, h('h3', { style: { margin: 0 } }, 'Add a widget', h('span', { class: 'hint', style: { fontWeight: 400, marginLeft: '8px' } }, `${p.widgets.length} of ${maxPerPage()} on this page`)),
         h('input', { type: 'search', id: 'palSearch', placeholder: `Search ${catalog.widgets.length} widgets…`, value: palQuery, style: { width: '210px' },
           oninput: (e) => { palQuery = e.target.value; renderPalette(); } })), h('div', { class: 'palette', id: 'palette' }))));
   renderCanvas();
@@ -936,7 +939,7 @@ function setStage(mode) {
   if (live && !previewFrame) {
     previewFrame = h('iframe', { src: '../panel/?preview=1', title: 'Live preview of the panel' });
     $('previewBox').appendChild(previewFrame);
-    const fit = () => { previewFrame.style.transform = `scale(${$('previewBox').clientWidth / 780})`; };
+    const fit = () => { previewFrame.style.transform = `scale(${$('previewBox').clientWidth / 800})`; };
     new ResizeObserver(fit).observe($('previewBox'));
     fit();
   }
@@ -1065,14 +1068,27 @@ function renderPalette() {
       h('span', { class: 'pal-ico' }, d.icon), h('span', {}, h('b', {}, d.name), h('small', {}, d.desc))))]) : [h('p', { class: 'hint' }, 'No widget matches.')]));
 }
 
+/** How many widgets a page may hold (Settings › Display › Widgets per page; 4 at most). */
+const HARD_MAX_WIDGETS = 4;
+const maxPerPage = () => Math.max(1, Math.min(HARD_MAX_WIDGETS, parseInt(cfg.display?.maxWidgets ?? 3, 10) || 3));
+const pageFull = (p) => (p.widgets || []).length >= maxPerPage();
+const fullToast = () => toast(`This page already has ${maxPerPage()} widgets, the most per page (Settings › Display). Remove one first, or add a new page.`, true);
+/** Keeps the first widgets that fit the per-page limit; returns how many were left out. */
+function capWidgets(page) {
+  const extra = Math.max(0, (page.widgets || []).length - maxPerPage());
+  if (extra) page.widgets = page.widgets.slice(0, maxPerPage());
+  return extra;
+}
+
 function addWidget(d) {
   const p = curPage();
+  if (pageFull(p)) { fullToast(); return; }
   const spot = freeSpot(p, d.w, d.h, d.minW, d.minH);
   if (!spot) { toast('No free space on this page — make room first', true); return; }
   p.widgets.push({ id: '', type: d.type, ...spot, options: defaultOptions(d.type) });
   selWidget = p.widgets.length - 1;
   renderCanvas(); renderInspector(); renderTabsOnly(); changed();
-  $('pageTabs').querySelectorAll('.pt-n')[selPage].textContent = p.widgets.length;
+  $('pageTabs').querySelectorAll('.pt-n')[selPage].textContent = `${p.widgets.length}/${maxPerPage()}`;
 }
 
 function renderInspector() {
@@ -1093,6 +1109,7 @@ function renderInspector() {
       h('h3', { style: { margin: 0 } }, `${d.icon} ${d.name}`),
       h('div', { class: 'row', style: { gap: '6px' } },
         h('button', { class: 'btn sm', onclick: () => {
+          if (pageFull(p)) { fullToast(); return; }
           const spot = freeSpot(p, w.w, w.h, d.minW, d.minH);
           if (!spot) { toast('No free space for a copy', true); return; }
           p.widgets.push({ ...JSON.parse(JSON.stringify(w)), id: '', ...spot }); selWidget = p.widgets.length - 1; renderCanvas(); renderInspector(); changed();
@@ -1408,6 +1425,7 @@ function openTemplates(index) {
     const widgets = JSON.parse(JSON.stringify(t ? t.widgets : []));
     // a template lists only what differs from the defaults; the rest is written out like for a widget added by hand
     for (const w of widgets) w.options = { ...defaultOptions(w.type), ...(w.options || {}) };
+    if (widgets.length > maxPerPage()) { toast(`${t.title} has ${widgets.length} widgets; kept the first ${maxPerPage()} (the per-page limit)`, true); widgets.length = maxPerPage(); }
     if (index == null) {
       cfg.pages.push({ id: '', title: t ? t.title : 'New page', icon: t ? t.icon : '▫️', enabled: true, widgets });
       selPage = cfg.pages.length - 1;
@@ -1557,6 +1575,8 @@ async function importPages() {
     const keep = confirm(`This file contains ${risky.length} widget(s) that run code on this computer:\n\n${list}\n\nOK = import them as they are (only if you trust the file)\nCancel = import them empty`);
     if (!keep) for (const w of risky) { w.options = { ...w.options }; delete w.options.command; delete w.options.commandUnix; if (w.type === 'html') w.options.html = ''; }
   }
+  const trimmed = clean.reduce((n, x) => n + capWidgets(x), 0);
+  if (trimmed) toast(`${trimmed} widget(s) over the ${maxPerPage()}-per-page limit were left out`, true);
   const replace = cfg.pages.length && confirm(`Import ${clean.length} page(s).\n\nOK = replace all ${cfg.pages.length} current pages\nCancel = add them after the current pages`);
   if (replace) cfg.pages = clean; else cfg.pages.push(...clean);
   selPage = replace ? 0 : cfg.pages.length - clean.length;
@@ -2311,7 +2331,7 @@ function renderAppearanceSettings() {
       appearancePreviewFrame = h('iframe', { src: '../panel/?preview=1', title: 'Live appearance preview' });
       preview.append(appearancePreviewFrame);
       const frame = appearancePreviewFrame;
-      appearancePreviewObserver = new ResizeObserver(() => { frame.style.transform = 'scale(' + preview.clientWidth / 780 + ')'; });
+      appearancePreviewObserver = new ResizeObserver(() => { frame.style.transform = 'scale(' + preview.clientWidth / 800 + ')'; });
       appearancePreviewObserver.observe(preview);
     }
     queuePreview();
@@ -2430,7 +2450,7 @@ async function load() {
   cfg = await res.json();
   cfg.pages ??= []; cfg.shortcuts ??= []; cfg.rules ??= []; cfg.display ??= {}; cfg.night ??= {}; cfg.weather ??= {}; cfg.lan ??= { enabled: false, port: 8766 }; cfg.updates ??= { auto: true, repo: 'Jtporter9/car-thing-control-panel' }; cfg.claude ??= { phoneApprovals: true, timeoutSec: 90, onlyWhenAway: false };
   cfg.codexBar ??= { providers: ['claude', 'codex', 'antigravity'], rotate: true, pageSize: 2, rotateInterval: 8 };
-  for (const [k, v] of Object.entries({ hour12: false, idleReturnSec: 90, switchCountdownSec: 3, touchGraceSec: 20, minDwellSec: 15, holdMaxMin: 30, keepAwake: true })) cfg.display[k] ??= v;
+  for (const [k, v] of Object.entries({ maxWidgets: 3, hour12: false, idleReturnSec: 90, switchCountdownSec: 3, touchGraceSec: 20, minDwellSec: 15, holdMaxMin: 30, keepAwake: true })) cfg.display[k] ??= v;
   cfg.charge ??= { enabled: false, min: 50, max: 80, method: 'ha' };
   saved = JSON.stringify(cfg);
   renderPages(); renderDeck(); renderRules(); renderCalendars(); renderCharge(); bindForm(); changed(); loadInfo(); loadPhones();

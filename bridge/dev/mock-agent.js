@@ -26,17 +26,23 @@ const config = {
 };
 
 // the real page templates, so the bench shows what the agent ships
-const TEMPLATES = JSON.parse(fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../agent/ThingPanel.Agent/templates.json'), 'utf8'));
-config.pages = ['home', 'claude', 'claudecode', 'system', 'machine', 'deck'].map((id) => {
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const AGENT_DIR = path.resolve(HERE, '../../agent/ThingPanel.Agent');
+const PANEL_DIR = path.resolve(HERE, '../../panel');
+const TEMPLATES = JSON.parse(fs.readFileSync(path.join(AGENT_DIR, 'templates.json'), 'utf8'));
+const WIDGETS = JSON.parse(fs.readFileSync(path.join(AGENT_DIR, 'widgets.json'), 'utf8'));
+config.display.maxWidgets = 3;
+let cfgVersion = 1;
+config.pages = ['home', 'claude', 'claudehistory', 'claudecode', 'system', 'memnet', 'sensors', 'machine', 'deck'].map((id) => {
   const t = TEMPLATES.find((x) => x.id === id);
-  return { id, title: t.title, icon: t.icon, widgets: t.widgets.map((w, i) => ({ id: `${id}-${i}`, options: {}, ...w })) };
+  return { id, title: t.title, icon: t.icon, enabled: true, widgets: t.widgets.map((w, i) => ({ id: `${id}-${i}`, options: {}, ...w })) };
 });
 
 const audio = () => ({ volume, muted, canControl: true, device: 'Mock speakers' });
 const state = () => {
   const t = (Date.now() - started) / 1000;
   return {
-    cfgVersion: 1, evSeq, events: [],
+    cfgVersion, evSeq, events: [],
     pc: {
       cpu: 20 + 15 * Math.sin(t / 5), cpuTemp: 52 + 6 * Math.sin(t / 9), cpuName: 'Apple M3 Max', ramUsedGb: 21.4, ramTotalGb: 36,
       netDownBps: 2e6 + 1e6 * Math.sin(t), netUpBps: 3e5 + 1e5 * Math.cos(t / 3),
@@ -72,10 +78,37 @@ const json = (res, o, code = 200) => { res.writeHead(code, { 'Content-Type': 'ap
 
 http.createServer((req, res) => {
   const u = new URL(req.url, 'http://x');
-  const p = u.pathname;
+  // the layout editor's live preview (/panel/) calls /agent/api/..., as with the real agent
+  const p = u.pathname.startsWith('/agent/api/') ? u.pathname.slice('/agent'.length) : u.pathname;
   console.log(req.method, req.url);
   if (p === '/api/info') return json(res, { version: 'mock', name: 'mock-agent' });
-  if (p === '/api/config') return json(res, { config, version: 1 });
+  if (p === '/api/config') return json(res, { config, version: cfgVersion });
+  // the settings page and its layout editor, as the agent serves them
+  if (p === '/' || p === '/index.html') { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); return res.end(fs.readFileSync(path.join(AGENT_DIR, 'settings.html'))); }
+  if (p.startsWith('/panel/')) {
+    const f = path.resolve(PANEL_DIR, '.' + (p === '/panel/' ? '/index.html' : p.slice('/panel'.length)));
+    if (!f.startsWith(PANEL_DIR) || !fs.existsSync(f)) { res.writeHead(404); return res.end(); }
+    const type = f.endsWith('.js') ? 'text/javascript' : f.endsWith('.css') ? 'text/css' : 'text/html; charset=utf-8';
+    res.writeHead(200, { 'Content-Type': type }); return res.end(fs.readFileSync(f));
+  }
+  if (p === '/api/catalog') return json(res, { cols: 12, rows: 6, widgets: WIDGETS, templates: TEMPLATES });
+  if (p === '/api/settings' && req.method === 'GET') { res.setHeader('X-Config-Version', String(cfgVersion)); return json(res, config); }
+  if (p === '/api/settings' && req.method === 'PUT') {
+    let body = '';
+    req.on('data', (c) => { body += c; });
+    req.on('end', () => {
+      let next;
+      try { next = JSON.parse(body); } catch { return json(res, { error: 'Invalid JSON' }, 400); }
+      const max = Math.max(1, Math.min(4, Math.round(Number(next.display?.maxWidgets) || 3)));
+      const crowded = (next.pages || []).find((pg) => (pg.widgets || []).length > max);
+      if (crowded) return json(res, { error: `The page '${crowded.title}' has ${crowded.widgets.length} widgets; a page holds at most ${max} (Settings › Display › Widgets per page)` }, 400);
+      Object.assign(config, next, { display: { ...next.display, maxWidgets: max } });
+      config.pages.forEach((pg, i) => { pg.id ||= 'page-' + i; pg.widgets.forEach((w, j) => { w.id ||= `${pg.id}-${j}`; }); });
+      cfgVersion++;
+      json(res, { ok: true });
+    });
+    return;
+  }
   if (p === '/api/state') return json(res, state());
   if (p === '/api/stream') {
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' });
