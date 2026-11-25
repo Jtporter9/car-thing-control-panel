@@ -629,6 +629,20 @@ app.MapPost("/api/volume", (int? level, string? op, AudioControl audio) =>
 });
 
 // Claude Code usage from this computer's own logs (tokens, estimated cost, models, projects, days).
+// Claude Code's status line posts its JSON here (statusLine command in ~/.claude/settings.json, see docs/SETUP.md);
+// the plan limits in it feed the quota widgets, and the answer is the text the status line shows. Local port only.
+app.MapPost("/api/claude/statusline", async (HttpRequest req, QuotaMonitor quotas) =>
+{
+    if (req.ContentType?.StartsWith("application/json", StringComparison.OrdinalIgnoreCase) != true) return Results.StatusCode(415);
+    req.HttpContext.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>()!.MaxRequestBodySize = 256 * 1024;
+    try
+    {
+        using var doc = await JsonDocument.ParseAsync(req.Body);
+        return Results.Text(quotas.PushStatusLine(doc.RootElement, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()), "text/plain; charset=utf-8");
+    }
+    catch (JsonException) { return Results.BadRequest(); }
+});
+
 app.MapGet("/api/claude/usage", (ClaudeUsage u) => Results.Json(u.Report()));
 
 // What this computer is and how loaded it is (host, OS, load average, swap, processes, addresses).

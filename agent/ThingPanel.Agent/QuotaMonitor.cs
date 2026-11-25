@@ -36,6 +36,7 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
     private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(15) };
 
     private volatile QuotaProvider? _claude;
+    private volatile QuotaProvider? _claudePushed; // from Claude Code's status line (see PushStatusLine)
     private volatile QuotaProvider? _codex;
     private volatile QuotaProvider? _antigravity;
     private long _nextClaude;
@@ -58,7 +59,7 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
         var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         var external = _external;
         var core = new[] { "claude", "codex", "antigravity" }
-            .Select(id => CodexBar.Select(id == "claude" ? _claude : id == "codex" ? _codex : _antigravity,
+            .Select(id => CodexBar.Select(id == "claude" ? ClaudeEffective() : id == "codex" ? _codex : _antigravity,
                 external.FirstOrDefault(p => p.Id == id), now))
             .OfType<QuotaProvider>();
         var extra = external
@@ -234,6 +235,64 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
             }
             await Wake.Delay(TimeSpan.FromSeconds(30), ct);
         }
+    }
+
+    // ------------------------------------------------------------------ Claude via the status line
+    /// <summary>
+    /// Claude Code hands its status-line command the plan's limits ("rate_limits": five_hour / seven_day, each with
+    /// used_percentage 0–100 and resets_at in Unix seconds). That is the only way to get them when the OAuth token is
+    /// not readable here (a Claude Code signed in through the desktop app keeps it to itself). Returns the line the
+    /// status line shows.
+    /// </summary>
+    public string PushStatusLine(JsonElement root, long nowMs)
+    {
+        var limits = ParseStatusLineLimits(root);
+        if (limits.Count > 0)
+            _claudePushed = new QuotaProvider("claude", "Claude", _claude?.Plan ?? "Claude", limits, null, nowMs, null, Source: "statusline");
+        return StatusLineText(root, limits, nowMs);
+    }
+
+    internal static List<QuotaLimit> ParseStatusLineLimits(JsonElement root)
+    {
+        var list = new List<QuotaLimit>();
+        if (!root.TryGetProperty("rate_limits", out var rl) || rl.ValueKind != JsonValueKind.Object) return list;
+        foreach (var (key, label, window) in new[] { ("five_hour", "5-hour session", 5 * 3600L), ("seven_day", "Weekly", 7 * 86400L) })
+        {
+            if (!rl.TryGetProperty(key, out var w) || w.ValueKind != JsonValueKind.Object) continue;
+            if (!w.TryGetProperty("used_percentage", out var u) || !u.TryGetDouble(out var pct)) continue;
+            pct = Math.Clamp(Math.Round(pct, 1), 0, 100);
+            long? resets = w.TryGetProperty("resets_at", out var r) && r.TryGetInt64(out var sec) && sec > 0 ? sec * 1000 : null;
+            list.Add(new QuotaLimit(label, pct, resets, window, pct >= 95 ? "critical" : pct >= 80 ? "warning" : "normal"));
+        }
+        return list;
+    }
+
+    /// <summary>"Opus 5.5 · 5h 24% · 7d 41%"</summary>
+    internal static string StatusLineText(JsonElement root, IReadOnlyList<QuotaLimit> limits, long nowMs)
+    {
+        var model = root.TryGetProperty("model", out var m) ? Str(m, "display_name") ?? Str(m, "id") : null;
+        var parts = new List<string> { string.IsNullOrWhiteSpace(model) ? "Claude Code" : model! };
+        foreach (var l in limits)
+        {
+            var tag = l.Label.StartsWith("5-hour", StringComparison.Ordinal) ? "5h" : "7d";
+            var left = l.ResetsAt is { } r && r > nowMs ? " (" + ShortSpan(TimeSpan.FromMilliseconds(r - nowMs)) + ")" : "";
+            parts.Add($"{tag} {l.Percent:0}%{left}");
+        }
+        return string.Join(" · ", parts);
+    }
+
+    private static string ShortSpan(TimeSpan t) =>
+        t.TotalDays >= 1 ? $"{(int)t.TotalDays}d {t.Hours}h" : t.TotalHours >= 1 ? $"{(int)t.TotalHours}h {t.Minutes}m" : $"{Math.Max(1, t.Minutes)}m";
+
+    /// <summary>The Claude quota to show: the agent's own reading, or the status line's when that is newer or the only one.</summary>
+    private QuotaProvider? ClaudeEffective()
+    {
+        var own = _claude;
+        var pushed = _claudePushed;
+        if (pushed is null) return own;
+        if (own is null || own.Limits.Count == 0 || own.Error is not null || (pushed.UpdatedAt ?? 0) > (own.UpdatedAt ?? 0))
+            return pushed with { Plan = own?.Plan ?? pushed.Plan };
+        return own;
     }
 
     // ------------------------------------------------------------------ Claude
