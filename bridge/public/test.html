@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Car Thing test bench</title>
+<style>
+  :root { --bg: #111214; --body: #1b1c1f; --edge: #2a2b30; --fg: #e8e8ea; --dim: #8b8c93; --accent: #1ed760; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--fg); font: 14px/1.4 system-ui, sans-serif;
+    display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 24px 16px; }
+  h1 { font-size: 16px; font-weight: 600; margin: 0; color: var(--dim); }
+  .device { display: flex; align-items: center; gap: 22px; background: var(--body); border: 1px solid var(--edge);
+    border-radius: 28px; padding: 18px 22px 18px 18px; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+  .screen-wrap { position: relative; width: 800px; height: 480px; border-radius: 10px; overflow: hidden; background: #000; flex: none; }
+  iframe { width: 800px; height: 480px; border: 0; display: block; }
+  .side { display: flex; flex-direction: column; align-items: center; gap: 18px; }
+  .knob { width: 120px; height: 120px; border-radius: 50%; border: 0; cursor: grab; position: relative;
+    background: radial-gradient(circle at 40% 35%, #4a4b52, #24252a 70%); box-shadow: inset 0 2px 4px rgba(255,255,255,.08), 0 6px 16px rgba(0,0,0,.6); }
+  .knob::after { content: ''; position: absolute; left: 50%; top: 10px; width: 4px; height: 16px; margin-left: -2px; border-radius: 2px; background: var(--accent);
+    transform-origin: 2px 50px; transform: rotate(var(--rot, 0deg)); }
+  .turns { display: flex; gap: 8px; }
+  .top { display: flex; gap: 10px; }
+  button.k { background: #2c2d33; color: var(--fg); border: 1px solid #3a3b42; border-radius: 10px; padding: 9px 14px; font: inherit; cursor: pointer; min-width: 46px; }
+  button.k:active, button.k.hit { background: var(--accent); color: #000; }
+  .status { color: var(--dim); font-variant-numeric: tabular-nums; }
+  .status b { color: var(--fg); }
+  .help { max-width: 860px; color: var(--dim); text-align: center; }
+  kbd { background: #2c2d33; border: 1px solid #3a3b42; border-bottom-width: 2px; border-radius: 5px; padding: 0 6px; font: 12px ui-monospace, monospace; color: var(--fg); }
+  @media (max-width: 1040px) { .device { flex-direction: column; } .screen-wrap { transform-origin: top center; } }
+</style>
+</head>
+<body>
+<h1>Car Thing test bench · 800 × 480</h1>
+
+<div class="top" aria-label="Top buttons">
+  <button class="k" data-btn="1">1</button>
+  <button class="k" data-btn="2">2</button>
+  <button class="k" data-btn="3">3</button>
+  <button class="k" data-btn="4">4</button>
+  <button class="k" data-btn="m">m</button>
+</div>
+
+<div class="device">
+  <div class="screen-wrap"><iframe id="panel" src="/" title="Panel"></iframe></div>
+  <div class="side">
+    <button class="knob" id="knob" title="Wheel over it to turn, click to press" aria-label="Knob"></button>
+    <div class="turns">
+      <button class="k" id="ccw" aria-label="Turn left">⟲</button>
+      <button class="k" id="cw" aria-label="Turn right">⟳</button>
+    </div>
+    <button class="k" id="back" title="Click = back, hold = home">Back</button>
+  </div>
+</div>
+
+<div class="status">mode: <b id="mode">idle</b> · last: <b id="last">—</b></div>
+<p class="help">
+  Keyboard: <kbd>↑</kbd>/<kbd>↓</kbd> or <kbd>[</kbd>/<kbd>]</kbd> turn the knob · <kbd>Enter</kbd> press ·
+  <kbd>Esc</kbd> back (hold = home) · <kbd>1</kbd>–<kbd>4</kbd> macros · <kbd>m</kbd> next page.
+  Mouse wheel over the knob turns it. The panel still takes taps.
+</p>
+
+<script>
+  const frame = document.getElementById('panel');
+  const ct = () => frame.contentWindow && frame.contentWindow.carThing;
+  let rot = 0;
+  const knob = document.getElementById('knob');
+  const last = (t) => { document.getElementById('last').textContent = t; };
+  const flash = (el) => { if (!el) return; el.classList.add('hit'); setTimeout(() => el.classList.remove('hit'), 140); };
+
+  function turn(d) {
+    rot += d * 15; knob.style.setProperty('--rot', rot + 'deg');
+    ct()?.turn(d); last(d > 0 ? 'turn ⟳' : 'turn ⟲');
+  }
+  function press() { ct()?.press(); last('press'); }
+  function back(held) { ct()?.back(held); last(held ? 'back (held: home)' : 'back'); }
+  function btn(b) { if (b === 'm') ct()?.next(); else ct()?.button(Number(b)); last('button ' + b); }
+
+  knob.addEventListener('wheel', (e) => { e.preventDefault(); const v = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY; if (v) turn(Math.sign(v)); }, { passive: false });
+  knob.addEventListener('click', press);
+  document.getElementById('cw').addEventListener('click', () => turn(1));
+  document.getElementById('ccw').addEventListener('click', () => turn(-1));
+  document.querySelectorAll('[data-btn]').forEach((b) => b.addEventListener('click', () => btn(b.dataset.btn)));
+
+  const backBtn = document.getElementById('back');
+  let backAt = 0;
+  backBtn.addEventListener('pointerdown', () => { backAt = Date.now(); });
+  backBtn.addEventListener('pointerup', () => { if (backAt) back(Date.now() - backAt >= 600); backAt = 0; });
+
+  let escAt = 0;
+  document.addEventListener('keydown', (e) => {
+    if (e.repeat) { if (e.key !== 'Escape') e.preventDefault(); return; }
+    const k = e.key;
+    if (k === 'ArrowUp' || k === '[') { e.preventDefault(); turn(-1); }
+    else if (k === 'ArrowDown' || k === ']') { e.preventDefault(); turn(1); }
+    else if (k === 'Enter') { e.preventDefault(); press(); }
+    else if (k === 'Escape') { e.preventDefault(); escAt = Date.now(); }
+    else if (['1', '2', '3', '4', 'm', 'M'].includes(k)) { e.preventDefault(); btn(k.toLowerCase()); flash(document.querySelector(`[data-btn="${k.toLowerCase()}"]`)); }
+    else if (k === 'ArrowLeft' || k === 'ArrowRight') { e.preventDefault(); frame.contentWindow?.onAndroidKey?.(k === 'ArrowRight' ? 'next' : 'prev'); }
+  });
+  document.addEventListener('keyup', (e) => { if (e.key === 'Escape' && escAt) { back(Date.now() - escAt >= 600); escAt = 0; } });
+
+  setInterval(() => { const m = ct()?.mode; if (m) document.getElementById('mode').textContent = m; }, 150);
+</script>
+</body>
+</html>

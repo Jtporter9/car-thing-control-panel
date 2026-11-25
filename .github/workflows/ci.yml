@@ -29,3 +29,17 @@ jobs:
           node-version: 22
       - name: Syntax-check panel JS
         run: for f in panel/*.js panel/widgets/*.js; do node --check "$f"; done
+
+  bridge:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
+        working-directory: bridge

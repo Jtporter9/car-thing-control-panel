@@ -14,10 +14,10 @@ The panel (`panel/`) runs in a Chromium kiosk on the Car Thing (Debian 13 kiosk 
 
 The panel was written for an Android WebView host. That host did only two things, so the bridge replaces both:
 
-1. **Proxy `/agent/*`** to the agent over pinned TLS plus a token. Over USB: https://127.0.0.1:8765. Over Wi-Fi: port 8766, where pairing gives the hosts, the token and the cert's SHA-256. The panel sends `X-ThingPanel-Panel: 1`.
+1. **Proxy `/agent/*`** to the agent. Same computer: http://127.0.0.1:8765 (Host must be 127.0.0.1, no foreign Origin). Another computer: https on port 8766 with a pinned certificate and a token; pairing gives the hosts, the token and the cert's SHA-256. The panel sends `X-ThingPanel-Panel: 1`.
 2. **Stub `window.Android`** (haptics, brightness, battery, sensors and so on) so the panel runs in a plain browser.
 
-The panel already flips pages on ArrowLeft/Right through `window.onAndroidKey('prev'|'next')` (`panel/main.js`, around line 2303), and slider widgets handle `wheel`.
+The panel already flips pages on ArrowLeft/Right through `window.onAndroidKey('prev'|'next')` (`panel/main.js`, `window.onAndroidKey`), and slider widgets handle `wheel`.
 
 ## Car Thing inputs
 
@@ -44,9 +44,10 @@ Proposed mapping:
 
 ## Next steps
 
-- [ ] Build and run the agent on one machine; confirm https://127.0.0.1:8765 loads.
-- [ ] Build the Node bridge (`bridge/`): serve `panel/`, proxy `/agent/*` with the pinned cert and token, stub `window.Android`.
-- [ ] Build the input shim plus a desktop test page that fakes the knob and keys at 800×480.
+- [ ] Build and run the agent on one machine; confirm http://127.0.0.1:8765 loads.
+- [x] Build the Node bridge (`bridge/`): serve `panel/`, proxy `/agent/*`, relay the live stream, stub `window.Android`.
+- [x] Build the input shim plus a desktop test page that fakes the knob and keys at 800×480 (`/test`).
+- [ ] Run the bridge against the real agent.
 - [ ] Flash the kiosk; check whether Chromium sees the knob as horizontal scroll or as key presses.
 - [ ] Optional: on-device evdev daemon so the four macro buttons work globally.
 - [ ] Strip agent features the Car Thing doesn't need (Android APK links, QR phone pairing, adb reverse) once the bridge works.
