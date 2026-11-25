@@ -35,6 +35,7 @@
   if (!(window.CSS && CSS.supports && CSS.supports('container-type', 'size'))) {
     window.addEventListener('DOMContentLoaded', installLayoutFallback);
   }
+  window.addEventListener('DOMContentLoaded', installSnap);
   if (!Array.prototype.at) {
     Object.defineProperty(Array.prototype, 'at', { configurable: true, writable: true, value(i) {
       i = Math.trunc(i) || 0; if (i < 0) i += this.length; return i < 0 || i >= this.length ? undefined : this[i];
@@ -251,8 +252,10 @@
     }
   }
 
-  let volBusy = false, volPending = 0;
+  let volBusy = false, volPending = 0, noVolume = false;
+  /** Knob turn when idle: volume, or pages when the computer cannot set its volume (e.g. sound to a monitor's speakers). */
   async function volume(d) {
+    if (noVolume) { turnPage(d); return; }
     volPending += d;
     if (volBusy) return;
     volBusy = true;
@@ -263,11 +266,18 @@
         const a = await post('/volume?op=' + (dir > 0 ? 'up' : 'down'));
         if (a && typeof a.volume === 'number') osd(a.muted ? 'Muted' : 'Volume ' + Math.round(a.volume) + '%', a.volume);
       }
-    } catch (_) {
+    } catch (e) {
       volPending = 0;
-      osd('Computer offline');
+      // an answer that is not OK means the computer is there but cannot change this output's volume
+      if (/^\d+$/.test(e.message)) {
+        noVolume = true;
+        turnPage(d);
+        osd('No volume control here · knob turns pages');
+      } else osd('Computer offline');
     } finally { volBusy = false; }
   }
+
+  function turnPage(d) { window.onAndroidKey && window.onAndroidKey(d > 0 ? 'next' : 'prev'); }
 
   function activate(el) {
     if (el.matches('input[type="range"], [role="slider"]') || (el.classList.contains('w') && el.querySelector('input[type="range"]'))) {
@@ -317,6 +327,7 @@
       wake();
       if (mode === 'adjust') adjust(d);
       else if (mode === 'select' || settings.knob === 'focus') moveFocus(d);
+      else if (settings.knob === 'pages') turnPage(d);
       else volume(d);
       touchTimer();
     },
@@ -587,5 +598,36 @@
     window.addEventListener('resize', schedule);
     window.addEventListener('load', () => { read = false; schedule(); });
     schedule();
+  }
+
+  /**
+   * Snaps the pages into place after a swipe. Chromium 69 on the Car Thing ignores scroll-snap for touch, so a swipe
+   * could stop between two pages. Once the scrolling settles (no finger down, no scroll for a moment), it goes to the
+   * page the swipe was heading for: more than 15% of the way to a neighbour goes there, less springs back.
+   */
+  function installSnap() {
+    const p = pager();
+    if (!p) return;
+    const W = () => Math.max(1, window.innerWidth);
+    let fingers = 0, from = 0, timer = 0;
+    const settle = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (fingers) return;
+        const pos = p.scrollLeft / W();
+        const n = pageCount();
+        let to = Math.round(pos);
+        if (pos - from > 0.15 && pos - from < 1) to = from + 1;
+        else if (from - pos > 0.15 && from - pos < 1) to = from - 1;
+        to = Math.max(0, Math.min(n - 1, to));
+        from = to;
+        if (Math.abs(p.scrollLeft - to * W()) > 1) p.scrollTo({ left: to * W(), behavior: 'smooth' });
+      }, 140);
+    };
+    p.addEventListener('touchstart', (e) => { fingers = e.touches.length; from = Math.round(p.scrollLeft / W()); clearTimeout(timer); }, { passive: true });
+    const up = (e) => { fingers = e.touches.length; if (!fingers) settle(); };
+    p.addEventListener('touchend', up, { passive: true });
+    p.addEventListener('touchcancel', up, { passive: true });
+    p.addEventListener('scroll', () => { if (!fingers) settle(); }, { passive: true });
   }
 })();

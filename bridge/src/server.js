@@ -52,7 +52,7 @@ export function createBridge(o = {}) {
   const panelDir = path.resolve(o.panelDir || DEFAULT_PANEL_DIR);
   const log = o.log || (() => {});
   const input = {
-    knob: 'volume',          // "volume": turning changes the computer's volume until the knob is pressed; "focus": turning moves the highlight
+    knob: 'volume',          // "volume": turning changes the computer's volume (pages where it has none); "pages": turning flips pages; "focus": turning moves the highlight
     macros: [],              // shortcut ids for buttons 1–4; empty: the first four shortcuts from the agent's settings
     holdMs: 600,             // back button held this long = home
     selectTimeoutMs: 10000,  // the highlight goes away after this long without input

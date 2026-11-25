@@ -20,7 +20,7 @@ try {
     fingerprint: env.THINGPANEL_FINGERPRINT,
     // adb reverse delivers the Car Thing's connections from this computer itself
     allow: ['loopback'],
-    input: { knob: env.THINGPANEL_KNOB === 'focus' ? 'focus' : 'volume', macros: list(env.THINGPANEL_MACROS) },
+    input: { knob: ['focus', 'pages'].includes(env.THINGPANEL_KNOB) ? env.THINGPANEL_KNOB : 'volume', macros: list(env.THINGPANEL_MACROS) },
     lite: env.THINGPANEL_LITE !== '0',
     hud: env.THINGPANEL_HUD === '1',
     deviceId: 'carthing-deskthing',

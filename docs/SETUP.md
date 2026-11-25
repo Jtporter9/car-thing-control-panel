@@ -74,7 +74,7 @@ DeskThing's mini player ("Loading Song Name") covers the bottom of the screen by
 
 ## Settings
 
-The app reads environment variables when DeskThing starts it (same as the bridge CLI): `THINGPANEL_AGENT`, `THINGPANEL_KNOB` (`volume` or `focus`), `THINGPANEL_MACROS` (shortcut ids for buttons 1–4), `THINGPANEL_LITE=0` (full effects), `THINGPANEL_HUD=1` (frame-rate / memory readout), `THINGPANEL_ADB` (path to adb).
+The app reads environment variables when DeskThing starts it (same as the bridge CLI): `THINGPANEL_AGENT`, `THINGPANEL_KNOB` (`volume`, `pages` or `focus`; with `volume` the knob turns pages when the computer can't set its volume, e.g. sound going to a monitor's speakers), `THINGPANEL_MACROS` (shortcut ids for buttons 1–4), `THINGPANEL_LITE=0` (full effects), `THINGPANEL_HUD=1` (frame-rate / memory readout), `THINGPANEL_ADB` (path to adb).
 
 ## Troubleshooting
 
