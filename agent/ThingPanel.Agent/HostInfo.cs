@@ -70,19 +70,15 @@ public static class HostInfo
         return RuntimeInformation.OSDescription;
     }
 
+    /// <summary>
+    /// How many processes run. Thread counts are left out: reading them means opening every process, which takes long
+    /// enough on Windows to stall the machine every time the panel asks.
+    /// </summary>
     private static (int Procs, int Threads) Processes()
     {
-        var procs = 0;
-        var threads = 0;
-        foreach (var p in Process.GetProcesses())
-        {
-            using (p)
-            {
-                procs++;
-                try { threads += p.Threads.Count; } catch { }
-            }
-        }
-        return (procs, threads);
+        var all = Process.GetProcesses();
+        foreach (var p in all) p.Dispose();
+        return (all.Length, 0);
     }
 
     // ------------------------------------------------------------------ load average (Linux, macOS)
