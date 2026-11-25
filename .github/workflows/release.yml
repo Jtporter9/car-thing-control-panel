@@ -1,0 +1,149 @@
+name: Release
+
+# Builds the downloads and publishes them as a GitHub release:
+#   ThingPanelAgent-<v>-<rid>.zip   the agent, self-contained (no .NET to install), with install.sh / install.ps1
+#   thingpanel-v<v>.zip             the DeskThing app (Downloads › Add App › Upload Local File)
+#   SHA256SUMS-<v>.txt
+# Start it from Actions › Release › Run workflow after bumping <Version> in the agent's .csproj and "version" in
+# deskthing/manifest.json (they must match, and the tag must not exist yet).
+on:
+  workflow_dispatch:
+    inputs:
+      draft:
+        description: Create the release as a draft
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+
+  version:
+    needs: checks
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        name: Read and check the version
+        run: |
+          v=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' agent/ThingPanel.Agent/ThingPanel.Agent.csproj | head -n1)
+          m=$(python3 -c "import json;print(json.load(open('deskthing/manifest.json'))['version'])")
+          [ "$v" = "$m" ] || { echo "::error::agent version $v and deskthing/manifest.json version $m differ"; exit 1; }
+          if git ls-remote --exit-code --tags origin "refs/tags/v$v" >/dev/null; then echo "::error::v$v is already released; bump the version first"; exit 1; fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+  agent:
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, rid: win-x64, tfm: net10.0-windows10.0.19041.0 }
+          - { os: macos-latest, rid: osx-arm64, tfm: net10.0 }
+          - { os: macos-15-intel, rid: osx-x64, tfm: net10.0 }
+          - { os: ubuntu-latest, rid: linux-x64, tfm: net10.0 }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      # Self-contained single file: nothing else to install. Native libraries stay next to the exe.
+      - name: Publish
+        run: dotnet publish agent/ThingPanel.Agent -c Release -f ${{ matrix.tfm }} -r ${{ matrix.rid }} --self-contained true -p:PublishSingleFile=true -o out --nologo
+      - name: Sign ad hoc (macOS refuses unsigned arm64 binaries)
+        if: startsWith(matrix.rid, 'osx-')
+        run: codesign --force --sign - out/ThingPanelAgent
+      - name: Smoke test
+        shell: pwsh
+        run: |
+          $exe = if ($IsWindows) { 'out/ThingPanelAgent.exe' } else { 'out/ThingPanelAgent' }
+          python tools/smoke-agent.py $exe --version '${{ needs.version.outputs.version }}'
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Add the installer and license
+        shell: pwsh
+        run: |
+          if ($IsWindows) { Copy-Item packaging/install.ps1 out/ } else { Copy-Item packaging/install.sh out/ }
+          Copy-Item LICENSE out/
+      - name: Zip (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Compress-Archive -Path out/* -DestinationPath "dist/ThingPanelAgent-${{ needs.version.outputs.version }}-${{ matrix.rid }}.zip"
+      - name: Zip (macOS, Linux; keeps the executable bits)
+        if: runner.os != 'Windows'
+        run: |
+          mkdir -p dist
+          chmod +x out/ThingPanelAgent out/install.sh
+          (cd out && zip -qry "../dist/ThingPanelAgent-${{ needs.version.outputs.version }}-${{ matrix.rid }}.zip" .)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-agent-${{ matrix.rid }}
+          path: dist/
+
+  deskthing:
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node deskthing/package.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-deskthing
+          path: dist/thingpanel-v*.zip
+
+  publish:
+    needs: [version, agent, deskthing]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: release-*
+          merge-multiple: true
+      - name: Checksums
+        working-directory: dist
+        run: |
+          test "$(find . -maxdepth 1 -name 'ThingPanelAgent-*.zip' | wc -l)" -eq 4
+          test "$(find . -maxdepth 1 -name 'thingpanel-v*.zip' | wc -l)" -eq 1
+          sha256sum * > "SHA256SUMS-${{ needs.version.outputs.version }}.txt"
+          cat "SHA256SUMS-${{ needs.version.outputs.version }}.txt"
+      - name: Release notes
+        run: |
+          v="${{ needs.version.outputs.version }}"
+          cat > notes.md <<EOF
+          ThingPanel $v: Claude usage, system stats, media and shortcuts on a Spotify Car Thing, over USB with DeskThing.
+
+          **On each computer**
+          1. Install [DeskThing](https://deskthing.app) and flash the Car Thing from it (once: Client Connections › Add Device › Flash).
+          2. Download the agent for this computer, unzip it, and run the installer in that folder:
+             - Mac with Apple Silicon: \`ThingPanelAgent-$v-osx-arm64.zip\`, then in Terminal: \`./install.sh\`
+             - Intel Mac: \`ThingPanelAgent-$v-osx-x64.zip\`, then \`./install.sh\`
+             - Windows: \`ThingPanelAgent-$v-win-x64.zip\`, then right-click \`install.ps1\` › Run with PowerShell
+             It starts now and at every login. Settings: http://127.0.0.1:8765
+          3. In DeskThing: Downloads › Add App › Upload Local File › \`thingpanel-v$v.zip\`, then open ThingPanel on the Car Thing.
+
+          Full guide: [docs/SETUP.md](https://github.com/${{ github.repository }}/blob/main/docs/SETUP.md)
+          EOF
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v="${{ needs.version.outputs.version }}"
+          gh release create "v$v" dist/* --title "ThingPanel $v" --notes-file notes.md --target "${{ github.sha }}" ${{ inputs.draft && '--draft' || '' }}

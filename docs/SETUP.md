@@ -25,27 +25,25 @@ In DeskThing: **Client Connections › Add Device › Flash** and follow the ste
 
 After the flash, the Car Thing shows DeskThing and the desktop app lists it under **Clients**.
 
-## 3. Run the ThingPanel agent
+## 3. Install the ThingPanel agent
 
-It collects your computer's stats, Claude usage, media and so on. Settings: http://127.0.0.1:8765.
+It collects your computer's stats, Claude usage, media and so on. Download it from the [latest release](https://github.com/Jtporter9/car-thing-control-panel/releases/latest) (sign in to GitHub first: the repo is private):
 
-For now it is built from source (needs the .NET 10 SDK):
+| Computer | Download | Then, in the unzipped folder |
+| --- | --- | --- |
+| Mac with Apple Silicon | `ThingPanelAgent-<version>-osx-arm64.zip` | Terminal: `bash install.sh` |
+| Intel Mac | `ThingPanelAgent-<version>-osx-x64.zip` | Terminal: `bash install.sh` |
+| Windows | `ThingPanelAgent-<version>-win-x64.zip` | right-click `install.ps1` › Run with PowerShell |
 
-```bash
-dotnet run --project agent/ThingPanel.Agent -f net10.0
-```
+The installer copies the agent to its own folder, starts it, and starts it again at every login (`--no-autostart` / `-NoAutostart` to skip that; `--uninstall` / `-Uninstall` to undo it). Settings: http://127.0.0.1:8765.
 
-Ready-to-run downloads are planned.
+- Mac: the installer clears the "downloaded from the internet" mark, so macOS doesn't block the unsigned agent.
+- Windows: if SmartScreen warns about the agent, choose More info › Run anyway. The tray icon has "Start with Windows".
+- From source instead (needs the .NET 10 SDK): `dotnet run --project agent/ThingPanel.Agent -f net10.0`.
 
 ## 4. Install the ThingPanel app in DeskThing
 
-Build the app (or download `thingpanel-deskthing-app` from the latest CI run):
-
-```bash
-node deskthing/package.mjs
-```
-
-That writes `dist/thingpanel-v0.1.0.zip`. In DeskThing: **Downloads › Add App › Upload Local File** and pick the zip.
+Download `thingpanel-v<version>.zip` from the same release (or build it: `node deskthing/package.mjs` writes it to `dist/`). In DeskThing: **Downloads › Add App › Upload Local File** and pick the zip.
 
 On the Car Thing, open **ThingPanel** from DeskThing's app list. It shows "Connecting to your computer…" and then the panel.
 

@@ -50,6 +50,6 @@ Proposed mapping:
 - [ ] Run the bridge against the real agent.
 - [x] DeskThing app (`deskthing/`): bridge + adb reverse + redirect page; tested against a DeskThing stand-in.
 - [ ] Flash with DeskThing, install the app, check focus/knob on the device with `THINGPANEL_HUD=1`.
-- [ ] Ready-to-run agent downloads (CI release) so the Mac and PC don't need the .NET SDK.
+- [x] Ready-to-run agent downloads (Actions › Release): self-contained agent for Mac arm64/x64, Windows, Linux, with installers; DeskThing app zip.
 - [ ] Optional: on-device evdev daemon so the four macro buttons work globally.
 - [ ] Strip agent features the Car Thing doesn't need (Android APK links, QR phone pairing, adb reverse) once the bridge works.
