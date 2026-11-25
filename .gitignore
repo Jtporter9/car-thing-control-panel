@@ -1,0 +1,12 @@
+bin/
+obj/
+node_modules/
+*.user
+.vs/
+.vscode/
+.idea/
+.DS_Store
+*.log
+.env
+*.pfx
+*.pem
