@@ -13,7 +13,28 @@ public sealed class ClaudeUsageTests : IDisposable
 
     private static string Line(string id, string model, DateTimeOffset at, int input = 10, int output = 100, int w5 = 0, int w1h = 0, int read = 0,
         string cwd = "/Users/me/repos/app", string session = "s1", string speed = "standard") =>
-        $$"""{"type":"assistant","timestamp":"{{at.UtcDateTime:yyyy-MM-ddTHH:mm:ss.fffZ}}","cwd":"{{cwd}}","sessionId":"{{session}}","requestId":"r-{{id}}","message":{"id":"m-{{id}}","model":"{{model}}","usage":{"input_tokens":{{input}},"output_tokens":{{output}},"cache_read_input_tokens":{{read}},"cache_creation_input_tokens":{{w5 + w1h}},"cache_creation":{"ephemeral_5m_input_tokens":{{w5}},"ephemeral_1h_input_tokens":{{w1h}}},"speed":"{{speed}}"}}}""";
+        System.Text.Json.JsonSerializer.Serialize(new
+        {
+            type = "assistant",
+            timestamp = at.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ss.fffZ", System.Globalization.CultureInfo.InvariantCulture),
+            cwd,
+            sessionId = session,
+            requestId = "r-" + id,
+            message = new
+            {
+                id = "m-" + id,
+                model,
+                usage = new
+                {
+                    input_tokens = input,
+                    output_tokens = output,
+                    cache_read_input_tokens = read,
+                    cache_creation_input_tokens = w5 + w1h,
+                    cache_creation = new { ephemeral_5m_input_tokens = w5, ephemeral_1h_input_tokens = w1h },
+                    speed,
+                },
+            },
+        });
 
     private ClaudeUsage Usage() => new([_dir], () => Now);
     private string File1 => Path.Combine(_dir, "-Users-me-repos-app", "a.jsonl");
