@@ -41,6 +41,19 @@ The installer copies the agent to its own folder, starts it, and starts it again
 - Windows: if SmartScreen warns about the agent, choose More info › Run anyway. The tray icon has "Start with Windows".
 - From source instead (needs the .NET 10 SDK): `dotnet run --project agent/ThingPanel.Agent -f net10.0`.
 
+### Claude plan limits (5-hour and weekly rings)
+
+Claude Code shares these only with its status line, so the agent gets them through one. Add this to `~/.claude/settings.json` (`%USERPROFILE%\.claude\settings.json` on Windows):
+
+```json
+"statusLine": {
+  "type": "command",
+  "command": "curl -sf --max-time 2 -H 'Content-Type: application/json' --data-binary @- http://127.0.0.1:8765/api/claude/statusline || echo 'Claude Code'"
+}
+```
+
+Then use Claude Code in a terminal (signed in with your Claude subscription: `claude`, option 1). After its first reply the status line shows e.g. `Opus 5.5 · 5h 18% (4h 27m) · 7d 35% (5d 17h)` and the rings fill. They keep the last values while no session is open. Spend and token figures don't need any of this: the agent reads them from Claude Code's logs.
+
 ## 4. Install the ThingPanel app in DeskThing
 
 Download `thingpanel-v<version>.zip` from the same release (or build it: `node deskthing/package.mjs` writes it to `dist/`). In DeskThing: **Downloads › Add App › Upload Local File** and pick the zip.
