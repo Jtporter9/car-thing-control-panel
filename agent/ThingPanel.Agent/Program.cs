@@ -61,6 +61,7 @@ builder.Services.AddSingleton<HomeAssistant>();
 AddMonitor<SystemMonitor>(builder.Services);
 AddMonitor<MediaMonitor>(builder.Services);
 AddMonitor<QuotaMonitor>(builder.Services);
+AddMonitor<ClaudeUsage>(builder.Services);
 AddMonitor<ProcessMonitor>(builder.Services);
 AddMonitor<SessionMonitor>(builder.Services);
 AddMonitor<GitHubMonitor>(builder.Services);
@@ -626,6 +627,12 @@ app.MapPost("/api/volume", (int? level, string? op, AudioControl audio) =>
     };
     return ok ? Results.Json(audio.Current()) : Results.BadRequest();
 });
+
+// Claude Code usage from this computer's own logs (tokens, estimated cost, models, projects, days).
+app.MapGet("/api/claude/usage", (ClaudeUsage u) => Results.Json(u.Report()));
+
+// What this computer is and how loaded it is (host, OS, load average, swap, processes, addresses).
+app.MapGet("/api/sysinfo", () => Results.Json(HostInfo.Snapshot()));
 
 app.MapGet("/api/quotas", (QuotaMonitor q) => Results.Json(new { providers = q.Snapshot(), overview = q.Overview() }));
 

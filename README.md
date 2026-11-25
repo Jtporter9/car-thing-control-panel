@@ -20,6 +20,21 @@ Car Thing (Chromium kiosk) ──USB/Wi-Fi──▶ Node bridge (PC or Mac) ─�
 
 The panel calls `/agent/*` with the `X-ThingPanel-Panel` header. The bridge forwards those calls to the agent and gives the panel a stand-in for the `window.Android` API it expects (haptics, brightness, battery, keys).
 
+## Pages
+
+The default layout (edit it in the agent settings at http://127.0.0.1:8765):
+
+| Page | Shows |
+| --- | --- |
+| Home | Clock, weather, now playing, CPU/GPU/RAM/network |
+| Claude | Claude Code spend and tokens (today, 5 h, 7 and 30 days), burn rate, your plan's 5-hour and weekly limits, the last 14 days, models, token mix |
+| Claude Code | Live sessions, projects this week, today's token mix |
+| System | CPU, GPU, RAM, network, CPU and GPU temperature, ping, VRAM, with charts |
+| Machine | Host, OS, CPU, GPU, uptime, boot time, load, swap, processes, disks, IP; memory and disk bars; top apps |
+| Shortcuts, Music, Processes | as before |
+
+Claude Code usage is read from this computer's own logs (`~/.claude/projects`), nothing leaves the machine. Cost is an estimate at API list prices: on a Pro or Max plan it shows how much you used, not what you pay. The limits come from the same endpoint as Claude Code's `/usage`.
+
 ## Run the bridge
 
 Needs Node 18.17+.

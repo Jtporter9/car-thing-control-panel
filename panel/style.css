@@ -1057,3 +1057,53 @@ body.waking::after { opacity: 0; pointer-events: auto; transition: opacity .2s e
 .gd-chips { margin: 8px 0 0; justify-content: flex-start; max-height: 48px; }
 @container (max-height: 190px) { .w-gpu .gd-chips { display: none; } }
 @container (max-height: 120px) { .w-gpu .gd-rows .meter:nth-child(n+2) { display: none; } }
+
+/* ---------------------------------------------------------------- Claude Code usage & system info (widgets/usage.js) */
+.w-claudeusage, .w-claudedaily, .w-claudebreakdown, .w-claudetokens, .w-sysinfo {
+  padding: clamp(8px, 5cqh, 14px) clamp(10px, 4cqw, 16px); display: flex; flex-direction: column; gap: clamp(4px, 3cqh, 10px);
+}
+.cu-big { display: flex; align-items: flex-end; gap: 14px; min-height: 0; }
+.cu-main { display: flex; align-items: baseline; gap: 6px; }
+.cu-main b { font-size: clamp(22px, 22cqh, 52px); font-weight: 700; line-height: 1; color: var(--text); font-variant-numeric: tabular-nums; }
+.cu-main small { color: var(--muted); font-size: 12px; }
+.cu-side { display: flex; flex-direction: column; gap: 2px; font-size: clamp(10.5px, 6cqh, 13px); color: var(--muted); margin-left: auto; text-align: right; }
+.cu-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.cu-cell { display: flex; flex-direction: column; background: rgba(255, 255, 255, .04); border-radius: 8px; padding: 4px 8px; min-width: 0; }
+.cu-cell small { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+.cu-cell b { font-size: clamp(13px, 8cqh, 19px); font-variant-numeric: tabular-nums; }
+.cu-cell span { font-size: 11px; color: var(--muted); }
+.cu-burn { display: flex; gap: 12px; font-size: 12px; color: var(--muted); align-items: baseline; margin-top: auto; }
+.cu-burn b { color: var(--c); font-variant-numeric: tabular-nums; }
+.cu-note { margin-left: auto; color: var(--dim); font-size: 10.5px; }
+
+.cd-bars { flex: 1; display: flex; gap: 3px; min-height: 0; }
+.cd-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
+.cd-track { flex: 1; width: 100%; display: flex; align-items: flex-end; }
+.cd-track i { display: block; width: 100%; border-radius: 3px 3px 1px 1px; background: var(--c); opacity: .55; }
+.cd-col.today .cd-track i { opacity: 1; }
+.cd-col small { font-size: 9.5px; color: var(--dim); height: 12px; line-height: 12px; }
+
+.cb-list { display: flex; flex-direction: column; gap: clamp(3px, 2.5cqh, 8px); min-height: 0; overflow: hidden; }
+.cb-line { display: flex; align-items: baseline; gap: 8px; font-size: clamp(11px, 6cqh, 13.5px); }
+.cb-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cb-line b { font-variant-numeric: tabular-nums; }
+.cb-line small { color: var(--muted); font-size: 11px; width: 42px; text-align: right; }
+.cb-track { height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .07); overflow: hidden; margin-top: 2px; }
+.cb-track i { display: block; height: 100%; border-radius: 2px; }
+
+.ct-bar { display: flex; height: clamp(10px, 10cqh, 18px); border-radius: 6px; overflow: hidden; gap: 2px; }
+.ct-bar i { display: block; min-width: 2px; }
+.ct-legend { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; font-size: clamp(11px, 6cqh, 13px); }
+.ct-k { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.ct-k i { width: 8px; height: 8px; border-radius: 2px; flex: none; }
+.ct-k span { color: var(--muted); flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ct-k b { font-variant-numeric: tabular-nums; }
+
+.si-grid { display: flex; flex-direction: column; gap: clamp(2px, 1.6cqh, 7px); min-height: 0; overflow: hidden; }
+.si-kv { display: flex; gap: 10px; font-size: clamp(11px, 4.4cqh, 14px); align-items: baseline; min-width: 0; }
+.si-kv span { color: var(--muted); width: 76px; flex: none; }
+.si-kv b { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; font-variant-numeric: tabular-nums; }
+@container (max-width: 260px) {
+  .ct-legend { grid-template-columns: 1fr; gap: 2px; }
+  .w-claudetokens .w-sub { display: none; }
+}
