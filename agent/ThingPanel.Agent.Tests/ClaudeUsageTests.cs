@@ -130,6 +130,19 @@ public sealed class ClaudeUsageTests : IDisposable
         Assert.Equal(2, Usage2(u).Today.Messages);
     }
 
+    [Fact]
+    public void ABigLogIsReadInOnePass()
+    {
+        // more than the 16 MB read per chunk: the first scan must still see every reply
+        using (var w = new StreamWriter(File1))
+            for (var i = 0; i < 60_000; i++)
+                w.WriteLine(Line("big" + i, "claude-opus-5-5", Now.AddMinutes(-30), cwd: "/Users/me/repos/" + new string('x', 200)));
+        Assert.True(new FileInfo(File1).Length > 17L * 1024 * 1024);
+        var u = Usage();
+        u.Scan();
+        Assert.Equal(60_000, u.Report().Today.Messages);
+    }
+
     // Report() caches for 5 s of the injected clock; Scan() clears that cache.
     private static ClaudeUsageReport Usage2(ClaudeUsage u) => u.Report();
 

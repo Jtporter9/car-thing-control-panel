@@ -112,7 +112,8 @@ public sealed class ClaudeUsage : BackgroundService
                 {
                     var info = new FileInfo(file);
                     if (info.LastWriteTimeUtc < cutoff.UtcDateTime) continue;
-                    ReadFile(file, info.Length);
+                    // 16 MB at a time, until the file is read up to its end (a big log on the first pass)
+                    for (var chunk = 0; chunk < 64 && ReadFile(file, info.Length); chunk++) { }
                 }
                 catch (IOException) { }
                 catch (UnauthorizedAccessException) { }
@@ -125,11 +126,12 @@ public sealed class ClaudeUsage : BackgroundService
         _report = null;
     }
 
-    private void ReadFile(string file, long length)
+    /// <summary>Reads the next chunk of a log; true when there is more to read.</summary>
+    private bool ReadFile(string file, long length)
     {
         _offsets.TryGetValue(file, out var offset);
         if (length < offset) offset = 0; // rewritten: read it again (entries are de-duplicated)
-        if (length == offset) return;
+        if (length == offset) return false;
         using var fs = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         fs.Seek(offset, SeekOrigin.Begin);
         var buffer = new byte[Math.Min(length - offset, 16L * 1024 * 1024)];
@@ -142,7 +144,7 @@ public sealed class ClaudeUsage : BackgroundService
         }
         // only whole lines: a line still being written is read on the next pass
         var end = Array.LastIndexOf(buffer, (byte)'\n', Math.Max(0, read - 1));
-        if (end < 0) return;
+        if (end < 0) return false;
         var start = 0;
         var project = ProjectFromFolder(file);
         for (var i = 0; i <= end; i++)
@@ -152,6 +154,7 @@ public sealed class ClaudeUsage : BackgroundService
             start = i + 1;
         }
         _offsets[file] = offset + end + 1;
+        return offset + end + 1 < length;
     }
 
     private static readonly byte[] UsageMarker = Encoding.UTF8.GetBytes("\"usage\"");

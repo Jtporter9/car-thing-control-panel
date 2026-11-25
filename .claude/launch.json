@@ -1,7 +1,35 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "mock-agent", "runtimeExecutable": "node", "runtimeArgs": ["bridge/dev/mock-agent.js"], "port": 18765 },
-    { "name": "bridge-mock", "runtimeExecutable": "node", "runtimeArgs": ["bridge/bin/thingpanel-bridge.js", "--agent", "http://127.0.0.1:18765", "--port", "8770"], "port": 8770 }
+    {
+      "name": "mock-agent",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "bridge/dev/mock-agent.js"
+      ],
+      "port": 18765
+    },
+    {
+      "name": "bridge-mock",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "bridge/bin/thingpanel-bridge.js",
+        "--agent",
+        "http://127.0.0.1:18765",
+        "--port",
+        "8770"
+      ],
+      "port": 8770
+    },
+    {
+      "name": "bridge",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "bridge/bin/thingpanel-bridge.js",
+        "--port",
+        "8770"
+      ],
+      "port": 8770
+    }
   ]
 }
