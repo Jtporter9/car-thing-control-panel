@@ -401,6 +401,8 @@ dd { margin: 0; word-break: break-all; }
             <div class="field" style="flex:1"><label>Latitude</label><input type="number" step="0.001" data-bind="weather.lat" data-type="num"></div>
             <div class="field" style="flex:1"><label>Longitude</label><input type="number" step="0.001" data-bind="weather.lon" data-type="num"></div>
           </div>
+          <div class="field"><label>Temperature</label>
+            <select data-bind="weather.unit"><option value="c">Celsius (°C)</option><option value="f">Fahrenheit (°F)</option></select></div>
         </div>
         <p class="hint" style="margin:8px 0 0">The phone asks Open-Meteo for this location only while a page has a widget that uses the weather (weather, forecast, sun &amp; moon, a clock with its weather line, Custom HTML).</p>
       </div>
@@ -2394,7 +2396,7 @@ async function searchCity() {
     const j = await r.json();
     const res = j.results || [];
     box.replaceChildren(...(res.length ? res.map((c) => h('button', { onclick: () => {
-      cfg.weather = { city: c.name, lat: +c.latitude.toFixed(3), lon: +c.longitude.toFixed(3) };
+      cfg.weather = { ...cfg.weather, city: c.name, lat: +c.latitude.toFixed(3), lon: +c.longitude.toFixed(3) };
       bindForm(); changed(); box.hidden = true; toast(`Location: ${c.name}`);
     } }, c.name, ' ', h('small', {}, [c.admin1, c.country].filter(Boolean).join(', ')))) : [h('button', { disabled: true }, 'No results')]));
   } catch (_) { box.replaceChildren(h('button', { disabled: true }, 'Search failed (offline?)')); }

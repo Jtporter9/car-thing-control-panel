@@ -339,7 +339,8 @@ export const wxIcon = (code, day = 1) => { const x = WX[code] || ['—', '🌡�
 
 export async function loadWeather(force = false) {
   const { lat, lon } = cfg.weather || DEFAULT_CFG.weather;
-  const key = `v3:${lat},${lon}`;
+  const unit = cfg.weather?.unit === 'f' ? 'f' : 'c';
+  const key = `v3:${lat},${lon},${unit}`;
   const cached = store.get('wx', null);
   if (cached && cached.key === key && !D.weather) { D.weather = cached.data; emit('weather'); }
   if (!force && cached && cached.key === key && Date.now() - cached.at < 14 * 60_000) return;
@@ -350,7 +351,7 @@ export async function loadWeather(force = false) {
       '&current=temperature_2m,apparent_temperature,weather_code,is_day' +
       '&hourly=temperature_2m,weather_code,precipitation_probability,is_day' +
       '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,daylight_duration,uv_index_max' +
-      '&timezone=auto&forecast_days=7';
+      '&timezone=auto&forecast_days=7' + (unit === 'f' ? '&temperature_unit=fahrenheit' : '');
     const ctl = new AbortController();
     setTimeout(() => ctl.abort(), 8000);
     const data = await (await safeFetch(url, { signal: ctl.signal })).json();

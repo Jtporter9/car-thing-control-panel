@@ -215,10 +215,9 @@ body.night #navCard, body.night #navChip { display: none; }
   .clock { font-size: min(calc(var(--tf, .6) * 100cqh), 30cqw); }
 }
 .clock .colon { opacity: .55; margin: 0 .01em; animation: blink 2s steps(1) infinite; }
-.clock .sec { font-size: .2em; font-weight: 400; color: var(--muted); letter-spacing: 0; margin: .5em 0 0 .45em; }
-.clock .sec:empty { display: none; }
-.clock .ap { font-size: .2em; font-weight: 400; color: var(--muted); letter-spacing: 0; align-self: flex-end; margin: 0 0 .35em .3em; }
-.clock .ap:empty { display: none; }
+.clock .side { align-self: stretch; display: flex; flex-direction: column; justify-content: space-between; margin-left: .09em; padding: .1em 0 .07em; }
+.clock .sec, .clock .ap { font-size: .2em; font-weight: 400; color: var(--muted); letter-spacing: 0; line-height: 1; }
+.clock .sec:empty, .clock .ap:empty { display: none; }
 @keyframes blink { 50% { opacity: .2; } }
 .date { font-size: 15px; font-size: clamp(11px, 7.5cqh, 19px); color: #c9d1db; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wx { display: flex; align-items: center; gap: 8px; margin-top: 6px; margin-top: clamp(2px, 4cqh, 14px); min-width: 0; }
@@ -273,6 +272,11 @@ body.night #navCard, body.night #navChip { display: none; }
 .m-controls { display: flex; align-items: center; gap: 4px; }
 .ic { width: 44px; height: 44px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 50%; transition: transform .12s, background .2s; }
 .ic svg { width: 24px; height: 24px; fill: currentColor; }
+/* Chromium before 83 (the Car Thing's 69) cannot make a <button> a grid, so centre the icon the old way too:
+   a button centres its content vertically by itself; no padding, centred text, and auto margins for an icon shown
+   as a block (the play / pause and volume / mute pairs). Display is left to the rules that hide one of each pair. */
+.ic { padding: 0; text-align: center; line-height: 0; }
+.ic svg { margin: 0 auto; vertical-align: middle; }
 .ic:active { transform: scale(.88); background: var(--card-hi); }
 .ic.play { width: 50px; height: 50px; background: var(--text); color: #0b0d10; }
 .ic.play svg { width: 26px; height: 26px; }

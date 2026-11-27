@@ -22,6 +22,17 @@ public sealed class PageLimitTests
     });
 
     [Fact]
+    public void WeatherUnitIsCelsiusOrFahrenheit()
+    {
+        foreach (var (json, want) in new[] { ("{}", "c"), ("""{"weather":{"unit":"F"}}""", "f"), ("""{"weather":{"unit":"kelvin"}}""", "c") })
+        {
+            var (s, path) = Store(json);
+            try { Assert.Equal(want, s.Get().Weather.Unit); }
+            finally { File.Delete(path); }
+        }
+    }
+
+    [Fact]
     public void EveryTemplateFitsTheDefaultLimit()
     {
         Assert.All(Catalog.Templates, t => Assert.True(t.Widgets.Count <= 3, $"{t.Id} has {t.Widgets.Count} widgets"));

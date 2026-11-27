@@ -81,6 +81,8 @@ public sealed class WeatherConfig
     public string City { get; set; } = "Tallinn";
     public double Lat { get; set; } = 59.437;
     public double Lon { get; set; } = 24.745;
+    /// <summary>"c" (Celsius) or "f" (Fahrenheit) for every temperature the weather widgets show.</summary>
+    public string Unit { get; set; } = "c";
 }
 
 public sealed class PingConfig
@@ -426,6 +428,7 @@ public sealed partial class ConfigStore(string path)
     private static AgentConfig Normalize(AgentConfig c)
     {
         c.Weather ??= new();
+        c.Weather.Unit = string.Equals(c.Weather.Unit, "f", StringComparison.OrdinalIgnoreCase) ? "f" : "c";
         c.CodexBar ??= new();
         c.CodexBar.Providers = (c.CodexBar.Providers ?? []).Where(p => p is "claude" or "codex" or "antigravity").Distinct().ToArray();
         c.CodexBar.PageSize = Math.Clamp(c.CodexBar.PageSize, 0, 6);
