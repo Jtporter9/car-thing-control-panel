@@ -39,4 +39,24 @@ public sealed class ClaudeQuotaBackoffTests
         Assert.Equal(TimeSpan.Zero, QuotaMonitor.RetryAfter(new RetryConditionHeaderValue(DateTimeOffset.UtcNow.AddMinutes(-2))));
         Assert.Null(QuotaMonitor.RetryAfter(null));
     }
+
+    [Fact]
+    public void ExpiredTokenWakeIsHourlyAndCanBeTurnedOff()
+    {
+        Assert.True(QuotaMonitor.WakeDue(enabled: true, now: 10_000_000, last: long.MinValue / 2));
+        Assert.False(QuotaMonitor.WakeDue(enabled: true, now: 10_000_000, last: 10_000_000 - QuotaMonitor.WakeEveryMs + 1));
+        Assert.True(QuotaMonitor.WakeDue(enabled: true, now: 10_000_000, last: 10_000_000 - QuotaMonitor.WakeEveryMs));
+        Assert.False(QuotaMonitor.WakeDue(enabled: false, now: 10_000_000, last: long.MinValue / 2));
+        Assert.True(new ClaudeConfig().WakeForQuota);
+    }
+
+    [Fact]
+    public void TheWakeIsTheSmallestRequest()
+    {
+        var a = QuotaMonitor.WakeArgs;
+        Assert.Equal("haiku", a[Array.IndexOf(a, "--model") + 1]);
+        Assert.Contains("--no-session-persistence", a); // not counted in the usage widgets
+        Assert.Equal("", a[Array.IndexOf(a, "--tools") + 1]);
+        Assert.Equal("{\"mcpServers\":{}}", a[Array.IndexOf(a, "--mcp-config") + 1]);
+    }
 }

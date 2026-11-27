@@ -24,7 +24,8 @@ public sealed record QuotaProvider(string Id, string Name, string Plan, IReadOnl
 /// Collects quota usage of AI subscriptions:
 ///  - Claude: api.anthropic.com/api/oauth/usage with the OAuth token from ~/.claude/.credentials.json
 ///    (the endpoint behind Claude Code's /usage command). The token is only read and NEVER refreshed;
-///    Claude Code refreshes it itself (refreshing it here could break Claude Code's session).
+///    Claude Code refreshes it itself (refreshing it here could break Claude Code's session). Claude Code only does
+///    that when the CLI runs, so when the token has expired the agent wakes it with a tiny Haiku request (see WakeClaude).
 ///  - Codex: the last "rate_limits" record in the newest rollout file under ~/.codex/sessions (fully local).
 ///  - Antigravity: a running local server, or the signed-in agy CLI's structured /usage command.
 /// </summary>
@@ -296,7 +297,7 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
     }
 
     // ------------------------------------------------------------------ Claude
-    private async Task<bool> RefreshClaude(CancellationToken ct)
+    private async Task<bool> RefreshClaude(CancellationToken ct, bool woke = false)
     {
         var path = Path.Combine(Home, ".claude", ".credentials.json");
         string? json = null;
@@ -321,6 +322,8 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
             if (string.IsNullOrEmpty(token)) { _claude = Keep(plan, "Not signed in to Claude Code"); return false; }
             if (expires > 0 && expires < DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())
             {
+                // Read again after Claude Code has renewed it (once per round: the wake is rate limited)
+                if (!woke && await WakeClaude(ct)) return await RefreshClaude(ct, woke: true);
                 _claude = Keep(plan, "Token expired; it will refresh when Claude Code runs");
                 return false;
             }
@@ -356,6 +359,56 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
             _claude = Keep(plan, "Could not fetch quota: " + ex.Message);
             return false;
         }
+    }
+
+    // ------------------------------------------------------------------ waking Claude Code
+    private long _lastWake = long.MinValue / 2; // Environment.TickCount64 of the last wake
+
+    /// <summary>At most one wake per hour, so a broken sign-in does not keep spending requests.</summary>
+    internal const long WakeEveryMs = 60 * 60_000;
+
+    /// <summary>
+    /// The smallest request Claude Code can make: Haiku, no tools, no MCP servers, not saved as a session (so it is not
+    /// counted in the usage widgets). About 5K tokens, mostly a cache write; the token lasts 8 hours, so at most
+    /// three a day.
+    /// </summary>
+    internal static readonly string[] WakeArgs =
+        ["-p", "ok", "--model", "haiku", "--no-session-persistence", "--strict-mcp-config", "--mcp-config", "{\"mcpServers\":{}}", "--tools", ""];
+
+    internal static bool WakeDue(bool enabled, long now, long last) => enabled && now - last >= WakeEveryMs;
+
+    /// <summary>The Claude Code CLI: PATH, or where its installer puts it (~/.local/bin).</summary>
+    internal static string? FindClaude(string home)
+    {
+        var found = ToolProcess.Find("claude");
+        if (found is not null) return found;
+        var local = Path.Combine(home, ".local", "bin", OperatingSystem.IsWindows() ? "claude.exe" : "claude");
+        return File.Exists(local) ? local : null;
+    }
+
+    /// <summary>
+    /// Claude Code renews its expired OAuth token only when the CLI runs (the desktop app keeps its own sign-in), so
+    /// the quota would stay stale while only the app is used. Runs the CLI once with a tiny request so it renews the
+    /// token itself. True when the CLI ran successfully.
+    /// </summary>
+    private async Task<bool> WakeClaude(CancellationToken ct)
+    {
+        var now = Environment.TickCount64;
+        if (!WakeDue(config?.Get().Claude.WakeForQuota ?? true, now, _lastWake)) return false;
+        _lastWake = now;
+        var cli = FindClaude(Home);
+        if (cli is null) return false;
+        var start = new System.Diagnostics.ProcessStartInfo(cli);
+        foreach (var a in WakeArgs) start.ArgumentList.Add(a);
+        try
+        {
+            var r = await ToolProcess.RunAsync(start, TimeSpan.FromSeconds(90), ct);
+            if (r.ExitCode == 0) { log.LogInformation("Claude Code renewed its token for the quota check"); return true; }
+            log.LogDebug("claude wake: exit {Code} {Err}", r.ExitCode, r.Error.Trim());
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception ex) { log.LogDebug("claude wake: {Msg}", ex.Message); }
+        return false;
     }
 
     /// <summary>On errors, keeps the last good values and attaches the error.</summary>

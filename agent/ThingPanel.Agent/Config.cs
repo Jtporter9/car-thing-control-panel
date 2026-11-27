@@ -180,6 +180,11 @@ public sealed class ClaudeConfig
     public int TimeoutSec { get; set; } = 90;
     /// <summary>Only use the phone when the PC has been idle for a minute (you are away from the keyboard).</summary>
     public bool OnlyWhenAway { get; set; }
+    /// <summary>
+    /// When the quota check finds Claude Code's token expired, run the CLI once with a tiny Haiku request so it renews
+    /// it (at most once an hour; about 5K tokens).
+    /// </summary>
+    public bool WakeForQuota { get; set; } = true;
 }
 
 public sealed class PageConfig
