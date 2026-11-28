@@ -692,7 +692,9 @@ app.Run();
 // Restart requested from the settings page (e.g. Wi-Fi turned on): hand over to a fresh instance.
 single.ReleaseMutex();
 single.Dispose();
-if (AppRestart.Requested && Environment.ProcessPath is { } exe)
+if (AppRestart.Requested && AppRestart.UnderServiceManager(Environment.GetEnvironmentVariable))
+    Environment.ExitCode = AppRestart.ServiceRestartCode; // launchd / systemd start the new one
+else if (AppRestart.Requested && Environment.ProcessPath is { } exe)
     System.Diagnostics.Process.Start(AppRestart.StartInfo(exe, args));
 
 static void AddMonitor<T>(IServiceCollection s) where T : class, IHostedService

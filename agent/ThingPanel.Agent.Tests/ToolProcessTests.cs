@@ -41,3 +41,17 @@ public sealed class ToolProcessTests
         finally { File.Delete(marker); }
     }
 }
+
+public sealed class ServiceRestartTests
+{
+    [Fact]
+    public void UnderLaunchdOrSystemdARestartIsAFailedExit()
+    {
+        Assert.True(AppRestart.UnderServiceManager(k => k == "XPC_SERVICE_NAME" ? "io.github.jtporter9.thingpanel" : null));
+        Assert.True(AppRestart.UnderServiceManager(k => k == "INVOCATION_ID" ? "a1b2c3" : null));
+        // a Terminal tab has an XPC_SERVICE_NAME of its own (or "0"): start the new instance directly there
+        Assert.False(AppRestart.UnderServiceManager(k => k == "XPC_SERVICE_NAME" ? "application.com.apple.Terminal.123" : null));
+        Assert.False(AppRestart.UnderServiceManager(_ => null));
+        Assert.Equal(75, AppRestart.ServiceRestartCode);
+    }
+}

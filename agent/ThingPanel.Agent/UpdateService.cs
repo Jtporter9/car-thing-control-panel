@@ -356,6 +356,18 @@ public static class AppRestart
 {
     public static volatile bool Requested;
 
+    /// <summary>Exit code that asks the service manager for a restart (EX_TEMPFAIL).</summary>
+    public const int ServiceRestartCode = 75;
+
+    /// <summary>
+    /// Started by launchd (the macOS login item sets XPC_SERVICE_NAME to its label) or systemd (INVOCATION_ID). Those
+    /// kill whatever the agent starts when it exits, so a restart there is a failed exit that they answer by starting
+    /// it again (KeepAlive SuccessfulExit=false, Restart=on-failure).
+    /// </summary>
+    internal static bool UnderServiceManager(Func<string, string?> env) =>
+        env("XPC_SERVICE_NAME") is { Length: > 0 } xpc && xpc.Contains("thingpanel", StringComparison.OrdinalIgnoreCase)
+        || !string.IsNullOrEmpty(env("INVOCATION_ID"));
+
     internal static ProcessStartInfo StartInfo(string executable, string[] args)
     {
         var start = new ProcessStartInfo(executable) { UseShellExecute = false, WorkingDirectory = AppContext.BaseDirectory };
