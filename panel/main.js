@@ -354,7 +354,10 @@ export async function loadWeather(force = false) {
       '&timezone=auto&forecast_days=7' + (unit === 'f' ? '&temperature_unit=fahrenheit' : '');
     const ctl = new AbortController();
     setTimeout(() => ctl.abort(), 8000);
-    const data = await (await safeFetch(url, { signal: ctl.signal })).json();
+    const res = await safeFetch(url, { signal: ctl.signal });
+    const data = res.ok ? await res.json() : null;
+    // the bridge answers {"error":"offline"} while the computer is away: never cache that as the forecast
+    if (!data || !data.current) throw new Error('no forecast');
     store.set('wx', { key, at: Date.now(), data });
     D.weather = data;
     emit('weather');

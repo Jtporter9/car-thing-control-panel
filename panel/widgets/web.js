@@ -15,9 +15,9 @@ W.hackernews = {
         let data = store.get('nc:' + key, null);
         if (!data || Date.now() - data.at > 15 * 60_000) {
           const ids = (await cached('hn-ids', 'https://hacker-news.firebaseio.com/v0/topstories.json', 15 * 60_000)).slice(0, 15);
-          const items = await Promise.all(ids.map((id) => safeFetch(`https://hacker-news.firebaseio.com/v0/item/${id}.json`).then((r) => r.json()).catch(() => null)));
-          data = { at: Date.now(), data: items.filter(Boolean).map((i) => ({ t: i.title, u: i.url, s: i.score, c: i.descendants || 0 })) };
-          store.set('nc:' + key, data);
+          const items = await Promise.all(ids.map((id) => safeFetch(`https://hacker-news.firebaseio.com/v0/item/${id}.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null)));
+          data = { at: Date.now(), data: items.filter((i) => i && i.title).map((i) => ({ t: i.title, u: i.url, s: i.score, c: i.descendants || 0 })) };
+          if (data.data.length) store.set('nc:' + key, data); // nothing came back: ask again next time
         }
         box.querySelector('.w-sub').textContent = ago(data.at);
         const n = Math.max(1, Math.floor((box.clientHeight - 30) / 33));
