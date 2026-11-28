@@ -13,7 +13,7 @@
     <Product>ThingPanel</Product>
     <Company>ThingPanel</Company>
     <Description>ThingPanel desktop agent: feeds the ThingPanel control panel on a Car Thing.</Description>
-    <Version>0.1.3</Version>
+    <Version>0.1.4</Version>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
 
