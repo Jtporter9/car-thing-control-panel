@@ -28,7 +28,7 @@ After the flash, the Car Thing shows DeskThing and the desktop app lists it unde
 
 ## 3. Install the ThingPanel agent
 
-It collects your computer's stats, Claude usage, media and so on. Download it from the [latest release](https://github.com/Jtporter9/car-thing-control-panel/releases/latest) (sign in to GitHub first: the repo is private):
+It collects your computer's stats, Claude usage, media and so on. Download it from the [latest release](https://github.com/Jtporter9/car-thing-control-panel/releases/latest):
 
 | Computer | Download | Then, in the unzipped folder |
 | --- | --- | --- |

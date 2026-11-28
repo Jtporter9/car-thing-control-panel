@@ -2,6 +2,8 @@
 
 A desk control panel that runs on a Spotify Car Thing, driven by its knob and physical buttons, and works with both a Windows PC and a Mac.
 
+Spotify discontinued the Car Thing at the end of 2024. It's still a great little device: an 800×480 touchscreen, a satisfying knob and four buttons. This project, and the community work it builds on, gives it a second life on your desk. See [Credits](#credits).
+
 ## Layout
 
 | Path | What it is |
@@ -71,6 +73,16 @@ dotnet test agent/ThingPanel.Agent.Tests
 
 Self-contained builds: `dotnet publish agent/ThingPanel.Agent -f net10.0 -r osx-arm64` (or `win-x64`, `linux-x64`).
 
+## Credits
+
+- **Spotify Car Thing**: the hardware all of this runs on. Thanks to Spotify for designing and building such a nice little device. ThingPanel is not affiliated with or endorsed by Spotify; "Spotify" and "Car Thing" are trademarks of Spotify AB.
+- **[DeskThing](https://github.com/ItsRiprod/DeskThing)** by Riprod ([deskthing.app](https://deskthing.app)): flashes the Car Thing, keeps it connected over USB and hosts ThingPanel as an app. Its [client](https://github.com/ItsRiprod/DeskThing-Client) is what runs on the device.
+- **[FlashThing](https://github.com/JoeyEamigh/flashthing)** by Joey Eamigh: the flasher DeskThing uses to install new software on the Car Thing.
+- **[superbird-tool](https://github.com/bishopdynamics/superbird-tool)** by bishopdynamics: the original tooling for backing up and flashing the Car Thing (codename "superbird"), and much of what the community knows about it.
+- **[PhoneBox](https://github.com/ersinkoc/phonebox)** by Ersin Koç: the panel UI and the .NET agent started as PhoneBox v0.9.9 (MIT), a desk panel for old Android phones.
+- **[esbuild](https://esbuild.github.io/)**: lowers the panel's JavaScript and CSS for the Car Thing's Chromium 69.
+- Everyone in the Car Thing hacking community who reverse-engineered, documented and kept these devices out of landfill.
+
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). PhoneBox, DeskThing, FlashThing and superbird-tool keep their own licenses.
