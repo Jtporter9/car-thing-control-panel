@@ -21,6 +21,7 @@ public sealed class MacTempsTests
     public void AppleSiliconReportsACpuTemperature()
     {
         if (!OperatingSystem.IsMacOS() || RuntimeInformation.ProcessArchitecture != Architecture.Arm64) return;
+        if (MacTemps.Sensors().Count == 0) return; // a virtual Mac (CI runners) has no thermal sensors
         var cpu = MacTemps.Cpu();
         Assert.NotNull(cpu);
         Assert.InRange(cpu!.Value, 10, 110);
