@@ -4,6 +4,8 @@ A desk control panel that runs on a Spotify Car Thing, driven by its knob and ph
 
 Spotify discontinued the Car Thing at the end of 2024. It's still a great little device: an 800×480 touchscreen, a satisfying knob and four buttons. This project, and the community work it builds on, gives it a second life on your desk. See [Credits](#credits).
 
+> **Status (December 2026): not in active development.** The last release is [v0.1.4](https://github.com/Jtporter9/car-thing-control-panel/releases/tag/v0.1.4). On my Mac, the Car Thing kept dropping its USB connection after the macOS 27.2.1 update, and I didn't find the cause. I now use mine as a [homelab status screen](https://github.com/Jtporter9/carthing-homelab-status) instead.
+
 ![Home page: clock, weather and now playing](docs/screenshots/home.png)
 
 ## Screenshots
