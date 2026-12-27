@@ -4,6 +4,40 @@ A desk control panel that runs on a Spotify Car Thing, driven by its knob and ph
 
 Spotify discontinued the Car Thing at the end of 2024. It's still a great little device: an 800×480 touchscreen, a satisfying knob and four buttons. This project, and the community work it builds on, gives it a second life on your desk. See [Credits](#credits).
 
+![Home page: clock, weather and now playing](docs/screenshots/home.png)
+
+## Screenshots
+
+| | |
+| --- | --- |
+| **Claude now**<br>![Spend today, 5-hour and weekly limits](docs/screenshots/claude-now.png) | **Claude history**<br>![Last 14 days, spend by model, token mix](docs/screenshots/claude-history.png) |
+| **Claude Code**<br>![Live sessions, projects and tokens](docs/screenshots/claude-code.png) | **CPU & GPU**<br>![CPU and GPU load with history](docs/screenshots/cpu-gpu.png) |
+| **Memory & network**<br>![RAM and network with history](docs/screenshots/memory-network.png) | **Sensors**<br>![CPU and GPU temperature, ping](docs/screenshots/sensors.png) |
+
+*Taken in a browser at the Car Thing's 800×480 layout, with made-up demo data.*
+
+## Install
+
+You need a Car Thing, a USB data cable and a computer (Windows, or a Mac with Apple Silicon or Intel).
+
+1. Install [DeskThing](https://deskthing.app) and use it to flash the Car Thing. This replaces the Car Thing's software.
+2. Download the ThingPanel agent for your computer from the [latest release](https://github.com/Jtporter9/car-thing-control-panel/releases/latest) and run its installer.
+3. In DeskThing, add `thingpanel-v<version>.zip` from the same release, then open ThingPanel on the Car Thing.
+
+[docs/SETUP.md](docs/SETUP.md) has the full steps, the Claude limits setup and troubleshooting.
+
+## Controls
+
+| Car Thing | Does |
+| --- | --- |
+| Knob turn | Volume. While something is highlighted, moves the highlight or changes a grabbed slider |
+| Knob press | Highlights the first control, then activates the highlighted one |
+| Back | Leaves the highlight, otherwise one page back. Hold for home |
+| Buttons 1–4 | Your first four shortcuts, or pages 1–4 if you have none |
+| `m` button | Next page |
+
+Touch works too.
+
 ## Layout
 
 | Path | What it is |
@@ -49,15 +83,15 @@ More templates in the editor's "New page": GPU detail, Gauges, Status, Codex & a
 
 Claude Code usage is read from this computer's own logs (`~/.claude/projects`), nothing leaves the machine. Cost is an estimate at API list prices: on a Pro or Max plan it shows how much you used, not what you pay. The limits come from the same endpoint as Claude Code's `/usage`.
 
-## Run the bridge
+## The bridge
 
-Needs Node 18.17+.
+The bridge runs inside the ThingPanel app in DeskThing, so there's nothing to start yourself. While it's running, http://127.0.0.1:8770/test on the same computer is a test bench: the panel at 800×480 with a fake knob and buttons.
+
+Bridge tests (Node 18.17+):
 
 ```bash
-node bridge/bin/thingpanel-bridge.js
+cd bridge && npm test
 ```
-
-Test bench (fake knob and buttons at 800×480): http://127.0.0.1:8770/test
 
 ## Build the agent
 
@@ -71,7 +105,7 @@ dotnet build agent/ThingPanel.Agent -f net10.0
 dotnet test agent/ThingPanel.Agent.Tests
 ```
 
-Self-contained builds: `dotnet publish agent/ThingPanel.Agent -f net10.0 -r osx-arm64` (or `win-x64`, `linux-x64`).
+Self-contained builds: `dotnet publish agent/ThingPanel.Agent -f net10.0 -r osx-arm64 --self-contained true` (or `osx-x64`, `linux-x64`). On Windows, use `-f net10.0-windows10.0.19041.0 -r win-x64`.
 
 ## Credits
 
